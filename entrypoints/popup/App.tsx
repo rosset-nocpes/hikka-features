@@ -432,7 +432,7 @@ function App() {
   return (
     <div
       className={cn(
-        'flex h-150 w-100 flex-col gap-4 overflow-hidden rounded-none p-4 font-sans antialiased',
+        'flex h-150 w-100 flex-col gap-4 overflow-hidden rounded-none p-4 font-sans antialiased [@media(hover:none)_and_(pointer:coarse)]:h-dvh [@media(hover:none)_and_(pointer:coarse)]:w-dvw',
         burunyaaMode
           ? 'bg-[url(https://media1.tenor.com/m/PDzKPqFw6f8AAAAC/neco-neco-arc.gif)] bg-cover bg-center bg-no-repeat'
           : 'bg-black',
