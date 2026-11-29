@@ -11,7 +11,7 @@ export const ANILIST_GRAPHQL_URL = 'https://graphql.anilist.co';
  * AnimeThemes' API. Its REST one has been down (503) since at least
  * 2026-11-18, while this one answers any origin.
  */
-export const ANIMETHEMES_GRAPHQL_URL = 'https://graphql.animethemes.moe/';
+export const ANIMETHEMES_GRAPHQL_URL = 'https://rs.animethemes.moe/graphql';
 /** tenrai's mirror of MAL's API. */
 export const TENRAI_API_URL = 'https://api.tenrai.org/v1';
 

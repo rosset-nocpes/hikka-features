@@ -7,16 +7,16 @@ import { ANIMETHEMES_GRAPHQL_URL } from '@/constants/links';
 const ENDPOINT = ANIMETHEMES_GRAPHQL_URL;
 
 const QUERY = `query ($id: [Int!]) {
-  findAnimeByExternalSite(site: MAL, id: $id) {
-    animethemes {
+  filterAnimeByExternalSite(site: MAL, id: $id) {
+    themes {
       type
       sequence
       group { name }
       song {
         title { romaji native }
-        performances { artist { name { main } } }
+        staff { artist { name { main } } }
       }
-      animethemeentries { videos { nodes { audio { link } } } }
+      entries { videos { nodes { audio { link } } } }
     }
   }
 }`;
@@ -29,16 +29,16 @@ interface AnimeTheme {
   group: { name: string } | null;
   song: {
     title: { romaji: string | null; native: string | null };
-    performances?: { artist: { name: { main: string | null } } }[];
+    staff?: { artist: { name: { main: string | null } } }[];
   } | null;
-  animethemeentries: {
+  entries: {
     videos: { nodes: { audio: { link: string } | null }[] };
   }[];
 }
 
 interface ThemesResponse {
   data?: {
-    findAnimeByExternalSite: { animethemes: AnimeTheme[] }[] | null;
+    filterAnimeByExternalSite: { themes: AnimeTheme[] }[] | null;
   } | null;
 }
 
@@ -117,7 +117,7 @@ const PERFORMERS_SHOWN = 4;
  */
 const performersOf = (theme: AnimeTheme | undefined) => {
   const names = new Set(
-    theme?.song?.performances?.flatMap(({ artist }) =>
+    theme?.song?.staff?.flatMap(({ artist }) =>
       artist.name.main ? [artist.name.main] : [],
     ),
   );
@@ -128,7 +128,7 @@ const performersOf = (theme: AnimeTheme | undefined) => {
 };
 
 const audioOf = (theme: AnimeTheme) =>
-  theme.animethemeentries
+  theme.entries
     .flatMap((entry) => entry.videos.nodes)
     .find((video) => video.audio)?.audio?.link;
 
@@ -194,7 +194,7 @@ const fetchThemes = async (malId: number) => {
   const { data } = JSON.parse(await response.text()) as ThemesResponse;
   // No such anime (or a GraphQL error): nothing to play, not a failure to retry.
   return (
-    data?.findAnimeByExternalSite?.flatMap((anime) => anime.animethemes) ?? []
+    data?.filterAnimeByExternalSite?.flatMap((anime) => anime.themes) ?? []
   );
 };
 
