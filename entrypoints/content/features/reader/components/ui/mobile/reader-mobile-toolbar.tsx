@@ -50,7 +50,7 @@ const centerActiveRow = (list: HTMLElement) => {
 interface ReaderDrawerProps {
   title: string;
   /**
-   * As tall as its contents, over an unblurred page, so changes show behind
+   * As tall as its contents, over a lightly dimmed page, so changes show behind
    * it; otherwise most of the screen tall.
    */
   fit?: boolean;
@@ -85,9 +85,10 @@ const ReaderDrawer = ({
       <DrawerTrigger render={trigger} />
       <DrawerContent
         className={fit ? undefined : 'h-[80%]'}
-        overlayClassName={
-          fit ? 'supports-backdrop-filter:backdrop-blur-none' : undefined
-        }
+        overlayClassName={cn(
+          'supports-backdrop-filter:backdrop-blur-none',
+          !fit && 'bg-black/40',
+        )}
         container={container}
       >
         <DrawerHeader className="gap-3 text-left!">

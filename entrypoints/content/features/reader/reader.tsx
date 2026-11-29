@@ -24,7 +24,7 @@ const readerUi = new ModalUi({
   onMount(container, wrapper) {
     // No padding round the card in fullscreen.
     wrapper.className =
-      'size-full md:backdrop-blur-xs bg-black/60 flex items-center justify-center md:p-8 md:has-data-fullscreen:p-0 duration-300';
+      'size-full bg-black/70 flex items-center justify-center md:p-8 md:has-data-fullscreen:p-0 duration-300';
     container.classList.add('h-full');
     Fonts.injectAllFonts();
     readingReporter.start();
