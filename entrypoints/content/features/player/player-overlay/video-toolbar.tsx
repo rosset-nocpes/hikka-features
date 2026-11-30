@@ -16,11 +16,10 @@ import {
 import WatchTogether from './buttons/watch-together';
 import Settings from './settings';
 
-// Concentric: the buttons' radius plus the padding and the border. Square,
-// like the buttons, when the user's hikka theme squares the corners (`min`
-// with the radius, which is then 0).
-const GROUP =
-  'player-glass flex items-center gap-1 rounded-[min(calc(var(--radius-md)+4px),var(--radius)*100)] border p-[3px]';
+// Concentric with the player's corners (the radius plus 8px, 8px out), like
+// the episode panel beside them, and square with them when the user's hikka
+// theme squares the corners.
+const GROUP = 'player-glass flex items-center gap-1 rounded-lg border p-[3px]';
 
 /**
  * Mute button with a volume slider that slides out on hover or focus. Like

@@ -343,7 +343,7 @@ const SkipSegmentButton = ({ auto }: { auto: boolean }) => {
             size={small ? 'sm' : 'md'}
             // Fading out or gone, taps go through to the controls under it.
             className={cn(
-              'player-glass gap-1.5 border shadow-lg',
+              'player-glass gap-1.5 rounded-lg border shadow-lg',
               shown ? 'pointer-events-auto' : 'pointer-events-none',
             )}
             inert={!shown}

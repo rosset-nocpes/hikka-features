@@ -156,7 +156,7 @@ const MusicCard = () => {
       aria-label="Музика"
       className={cn(
         // The video's floating card: its glass, corners and shadow.
-        'player-glass text-foreground pointer-events-auto fixed top-0 left-0 z-30 flex w-[min(calc(100vw-1rem),400px)] flex-col overflow-hidden rounded-[min(calc(var(--radius-md)+9px),var(--radius)*100)] border shadow-2xl data-dragging:cursor-grabbing data-dragging:select-none',
+        'player-glass text-foreground pointer-events-auto fixed top-0 left-0 z-30 flex w-[min(calc(100vw-1rem),400px)] flex-col overflow-hidden rounded-[min(calc(var(--radius)+9px),var(--radius)*100)] border shadow-2xl data-dragging:cursor-grabbing data-dragging:select-none',
         // Without the blur, solid, as the player's menus turn.
         disableBlur && 'bg-background! backdrop-filter-none',
       )}

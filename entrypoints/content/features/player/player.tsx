@@ -251,9 +251,11 @@ const Player = () => {
         'md:border-overlay relative z-10 box-content flex size-full overflow-hidden rounded-none border-none transition-[max-width,max-height,border-radius] duration-300 motion-reduce:transition-none md:max-h-[720px] md:max-w-[1280px] md:rounded-[min(calc(var(--radius)+8px),var(--radius)*100)]',
         theatreMode && 'md:max-h-full md:max-w-full',
         fullscreen && 'max-h-full! max-w-full! rounded-none! outline-none!',
-        // Concentric with the controls inside: their radius, 8px inset and the border.
+        // Concentric with the controls inside: their radius, 8px inset and
+        // the border. Not `--radius-md`, which resolves at the shadow root
+        // and so misses the user's theme radius set below it.
         layout !== 'full' &&
-          'pointer-events-auto fixed top-0 left-0 z-30 cursor-default rounded-[min(calc(var(--radius-md)+9px),var(--radius)*100)] border shadow-2xl data-dragging:cursor-grabbing data-dragging:select-none md:rounded-[min(calc(var(--radius-md)+9px),var(--radius)*100)] [&[data-dragging]_iframe]:pointer-events-none',
+          'pointer-events-auto fixed top-0 left-0 z-30 cursor-default rounded-[min(calc(var(--radius)+9px),var(--radius)*100)] border shadow-2xl data-dragging:cursor-grabbing data-dragging:select-none md:rounded-[min(calc(var(--radius)+9px),var(--radius)*100)] [&[data-dragging]_iframe]:pointer-events-none',
         layout === 'mini' &&
           'aspect-video h-auto w-[min(calc(100vw-1rem),420px)]',
         // The glass's colour as a `bg-` class too, so it replaces the card's.
