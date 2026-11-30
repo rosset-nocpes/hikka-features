@@ -1,12 +1,22 @@
 import MaterialSymbolsAutoplayRounded from '~icons/material-symbols/autoplay-rounded';
 import MaterialSymbolsBlurOnRounded from '~icons/material-symbols/blur-on-rounded';
+import MaterialSymbolsBrushOutlineRounded from '~icons/material-symbols/brush-outline-rounded';
 import MaterialSymbolsFastForwardRounded from '~icons/material-symbols/fast-forward-rounded';
+import MaterialSymbolsFormatColorTextRounded from '~icons/material-symbols/format-color-text-rounded';
 import MaterialSymbolsFormatListNumberedRounded from '~icons/material-symbols/format-list-numbered-rounded';
+import MaterialSymbolsFormatSizeRounded from '~icons/material-symbols/format-size-rounded';
 import MaterialSymbolsPictureInPictureAltRounded from '~icons/material-symbols/picture-in-picture-alt-rounded';
 import MaterialSymbolsPlayCircleRounded from '~icons/material-symbols/play-circle-rounded';
 import MaterialSymbolsSmartDisplayRounded from '~icons/material-symbols/smart-display-rounded';
+import MaterialSymbolsTextureRounded from '~icons/material-symbols/texture-rounded';
 
 import { PROVIDERS } from '@/constants/providers';
+import {
+  SUBTITLE_BACKGROUNDS,
+  SUBTITLE_COLORS,
+  SUBTITLE_RENDERERS,
+  SUBTITLE_SIZES,
+} from '@/constants/subtitles';
 import { useNavigation } from '@/hooks/use-navigation';
 
 import FeatureSwitch from '../_base/feature-switch';
@@ -39,6 +49,10 @@ const PlayerSettings = () => {
     defaultProvider,
     miniModeType,
     skipSegments,
+    subtitleRenderer,
+    subtitleSize,
+    subtitleColor,
+    subtitleBackground,
     teamPriority,
     teamPriorityTranslation,
   } = features.player;
@@ -108,6 +122,52 @@ const PlayerSettings = () => {
           options={SKIP_OPTIONS}
           onChange={(value) =>
             updateFeatureSettings('player', { skipSegments: value })
+          }
+        />
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Субтитри"
+        footer="Для серій, де джерело має субтитри окремим файлом. Клавіша C вмикає й вимикає їх. Точний рендер малює ASS через libass, як плеєри: написи й ефекти релізу, а розмір, колір і фон — лише для діалогів."
+      >
+        <SegmentedOption
+          icon={<MaterialSymbolsBrushOutlineRounded />}
+          stacked
+          label="Рендер ASS"
+          value={subtitleRenderer}
+          options={SUBTITLE_RENDERERS}
+          onChange={(value) =>
+            updateFeatureSettings('player', { subtitleRenderer: value })
+          }
+        />
+        <SegmentedOption
+          icon={<MaterialSymbolsFormatSizeRounded />}
+          stacked
+          label="Розмір"
+          value={subtitleSize}
+          options={SUBTITLE_SIZES}
+          onChange={(value) =>
+            updateFeatureSettings('player', { subtitleSize: value })
+          }
+        />
+        <SegmentedOption
+          icon={<MaterialSymbolsFormatColorTextRounded />}
+          stacked
+          label="Колір"
+          value={subtitleColor}
+          options={SUBTITLE_COLORS}
+          onChange={(value) =>
+            updateFeatureSettings('player', { subtitleColor: value })
+          }
+        />
+        <SegmentedOption
+          icon={<MaterialSymbolsTextureRounded />}
+          stacked
+          label="Фон"
+          value={subtitleBackground}
+          options={SUBTITLE_BACKGROUNDS}
+          onChange={(value) =>
+            updateFeatureSettings('player', { subtitleBackground: value })
           }
         />
       </SettingsGroup>

@@ -1,6 +1,7 @@
 import type { IFramePlayerBridgeCommand } from './protocol';
 
 import { IFramePlayerBridge } from './bridge';
+import { playerJsSubtitles } from './subtitle-sources';
 
 interface PlayerJsCommand {
   api: string;
@@ -13,10 +14,17 @@ export class PlayerJsBridge extends IFramePlayerBridge {
       > pjsdiv:not(:has(video)):not(:has(video) + pjsdiv):not([id*='subtitle']):not([class*='subtitle']) {
       display: none !important;
     }
+    :root[data-hf-captions] pjsdiv:is([id*='subtitle'], [class*='subtitle']) {
+      display: none !important;
+    }
   `;
 
   static detect(video: HTMLVideoElement) {
     return video.closest('pjsdiv') !== null;
+  }
+
+  protected override findSubtitles() {
+    return playerJsSubtitles();
   }
 
   protected handleCommand(command: IFramePlayerBridgeCommand) {

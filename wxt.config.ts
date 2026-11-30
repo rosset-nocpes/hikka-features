@@ -12,6 +12,20 @@ import {
   MANGA_IN_UA_URL,
   TENRAI_API_URL,
 } from './constants/links';
+import { IFRAME_PLAYER_MATCHES } from './integrations/iframe-player/matches';
+
+/**
+ * libass's files for the players' subtitles, copied as they are (Vite would
+ * inline them into the content script): `integrations/iframe-player/libass.ts`
+ * names them by these paths.
+ */
+const LIBASS_FILES = [
+  'wasm/jassub-worker.js',
+  'wasm/jassub-worker.wasm',
+  'wasm/jassub-worker-modern.js',
+  'wasm/jassub-worker-modern.wasm',
+  'default.woff2',
+];
 
 /** A host permission for every path under `url`'s origin. */
 const originPattern = (url: string) => `${new URL(url).origin}/*`;
@@ -50,10 +64,31 @@ const convexHostPermissions = [
 
 export default defineConfig({
   modules: ['@wxt-dev/auto-icons'],
+  hooks: {
+    'build:publicAssets': (_, files) => {
+      for (const file of LIBASS_FILES) {
+        files.push({
+          absoluteSrc: resolve('node_modules/jassub/dist', file),
+          relativeDest: `libass/${file.replace('wasm/', '')}`,
+        });
+      }
+    },
+  },
   vite: () => ({
     plugins: [
       react({ compiler: true }),
       tailwindcss(),
+      {
+        // JASSUB finds its worker, WebAssembly and font beside itself by
+        // default, which would bundle them (inlined, in a content script)
+        // for nothing: the extension always names its own copies.
+        name: 'jassub-without-defaults',
+        enforce: 'pre',
+        transform(code, id) {
+          if (!/[\\/]jassub[\\/]dist[\\/]jassub\.js$/.test(id)) return;
+          return code.replaceAll('import.meta.url', 'self.location.href');
+        },
+      },
       Icons({ compiler: 'jsx', jsx: 'react' }),
     ],
     define: {
@@ -97,6 +132,12 @@ export default defineConfig({
           // Injected into hikka.io's own world for its router.
           matches: HIKKA_MATCHES,
           resources: ['hikka-router.js', 'hf-x-cpr.svg', 'hf-x-cpr-dark.svg'],
+        },
+        {
+          // libass for the players' subtitles: its worker's code, glue,
+          // WebAssembly and fallback font (integrations/iframe-player/libass.ts).
+          matches: [...new Set(IFRAME_PLAYER_MATCHES.map(originPattern))],
+          resources: ['jassub-worker.js', 'libass/*'],
         },
       ],
       browser_specific_settings: {

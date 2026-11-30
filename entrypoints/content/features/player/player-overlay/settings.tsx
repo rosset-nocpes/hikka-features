@@ -1,12 +1,16 @@
 import { type FC, type ReactNode, type RefObject, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import MaterialSymbolsArrowBackRounded from '~icons/material-symbols/arrow-back-rounded';
+import MaterialSymbolsBrushOutlineRounded from '~icons/material-symbols/brush-outline-rounded';
 import MaterialSymbolsChevronRightRounded from '~icons/material-symbols/chevron-right-rounded';
 import MaterialSymbolsCloudOutlineRounded from '~icons/material-symbols/cloud-outline-rounded';
+import MaterialSymbolsFormatColorTextRounded from '~icons/material-symbols/format-color-text-rounded';
+import MaterialSymbolsFormatSizeRounded from '~icons/material-symbols/format-size-rounded';
 import MaterialSymbolsHighQualityOutlineRounded from '~icons/material-symbols/high-quality-outline-rounded';
 import MaterialSymbolsSettingsOutlineRounded from '~icons/material-symbols/settings-outline-rounded';
 import MaterialSymbolsSpeedOutlineRounded from '~icons/material-symbols/speed-outline-rounded';
 import MaterialSymbolsSubtitlesOutlineRounded from '~icons/material-symbols/subtitles-outline-rounded';
+import MaterialSymbolsTextureRounded from '~icons/material-symbols/texture-rounded';
 
 import { MediaTooltip } from '@/components/media/controls';
 import { Button } from '@/components/ui/button';
@@ -19,6 +23,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  SUBTITLE_BACKGROUNDS,
+  SUBTITLE_COLORS,
+  SUBTITLE_RENDERERS,
+  SUBTITLE_SIZES,
+} from '@/constants/subtitles';
 
 import { usePlayer } from '../context/player-context';
 import { getEpisodeRanges } from '../teams';
@@ -26,7 +36,17 @@ import MenuPages from './menu-pages';
 import { useToolbarMenuPosition, useUiLock } from './use-ui-lock';
 
 interface Submenu {
-  id: 'source' | 'quality' | 'subtitles' | 'speed';
+  id:
+    | 'source'
+    | 'quality'
+    | 'subtitles'
+    | 'subtitle-size'
+    | 'subtitle-color'
+    | 'subtitle-background'
+    | 'subtitle-renderer'
+    | 'speed';
+  /** The page it opens from, if not the first. */
+  parent?: Submenu['id'];
   label: string;
   icon: ReactNode;
   value: string;
@@ -83,6 +103,68 @@ const useSourceSubmenu = (): Submenu | undefined => {
 
 const formatSpeed = (speed: number) => (speed === 1 ? 'Звичайна' : `${speed}x`);
 
+/** How the subtitles look, on the subtitles page. */
+const useSubtitleStyleSubmenus = (): Submenu[] => {
+  const { renderer, size, color, background, update } = useSettings(
+    useShallow((state) => ({
+      renderer: state.features.player.subtitleRenderer,
+      size: state.features.player.subtitleSize,
+      color: state.features.player.subtitleColor,
+      background: state.features.player.subtitleBackground,
+      update: state.updateFeatureSettings,
+    })),
+  );
+  const options = (list: readonly { value: string; label: string }[]) =>
+    list.map(({ value, label }) => ({ value, label }));
+
+  return [
+    {
+      id: 'subtitle-size',
+      parent: 'subtitles',
+      label: 'Розмір',
+      icon: <MaterialSymbolsFormatSizeRounded />,
+      value: size,
+      options: options(SUBTITLE_SIZES),
+      select: (value) =>
+        update('player', { subtitleSize: value as typeof size }),
+    },
+    {
+      id: 'subtitle-color',
+      parent: 'subtitles',
+      label: 'Колір',
+      icon: <MaterialSymbolsFormatColorTextRounded />,
+      value: color,
+      options: options(SUBTITLE_COLORS),
+      select: (value) =>
+        update('player', { subtitleColor: value as typeof color }),
+    },
+    {
+      id: 'subtitle-background',
+      parent: 'subtitles',
+      label: 'Фон',
+      icon: <MaterialSymbolsTextureRounded />,
+      value: background,
+      options: options(SUBTITLE_BACKGROUNDS),
+      select: (value) =>
+        update('player', { subtitleBackground: value as typeof background }),
+    },
+    {
+      id: 'subtitle-renderer',
+      parent: 'subtitles',
+      label: 'Рендер ASS',
+      icon: <MaterialSymbolsBrushOutlineRounded />,
+      value: renderer,
+      options: SUBTITLE_RENDERERS.map(({ value, label }) => ({
+        value,
+        label,
+        detail: value === 'libass' ? 'libass' : undefined,
+      })),
+      select: (value) =>
+        update('player', { subtitleRenderer: value as typeof renderer }),
+    },
+  ];
+};
+
 const useSubmenus = (): Submenu[] => {
   const player = useIFramePlayer(
     useShallow((state) => ({
@@ -99,6 +181,7 @@ const useSubmenus = (): Submenu[] => {
   );
 
   const source = useSourceSubmenu();
+  const subtitleStyle = useSubtitleStyleSubmenus();
   const submenus: Submenu[] = source ? [source] : [];
   if (player.qualities.length > 0) {
     submenus.push({
@@ -124,6 +207,7 @@ const useSubmenus = (): Submenu[] => {
       ],
       select: player.setCurrentSubtitle,
     });
+    submenus.push(...subtitleStyle);
   }
   submenus.push({
     id: 'speed',
@@ -144,15 +228,42 @@ const selectedLabel = ({ options, value, summary }: Submenu) =>
   options.find((option) => option.value === value)?.label ??
   (value || 'Авто');
 
+const SubmenuRow: FC<{ submenu: Submenu; onOpen: () => void }> = ({
+  submenu,
+  onOpen,
+}) => (
+  <DropdownMenuItem closeOnClick={false} onClick={onOpen}>
+    {submenu.icon}
+    {submenu.label}
+    <span className="text-muted-foreground ml-auto flex min-w-0 items-center gap-0.5 text-xs tabular-nums">
+      <span className="truncate">{selectedLabel(submenu)}</span>
+      <MaterialSymbolsChevronRightRounded className="size-4" />
+    </span>
+  </DropdownMenuItem>
+);
+
 const SettingsPages = () => {
   const submenus = useSubmenus();
-  const [activeId, setActiveId] = useState<Submenu['id']>();
+  const [page, setPage] = useState<{ id?: Submenu['id']; direction: number }>({
+    direction: 1,
+  });
 
-  const active = submenus.find((submenu) => submenu.id === activeId);
-  const goBack = () => setActiveId(undefined);
+  const active = submenus.find((submenu) => submenu.id === page.id);
+  // The rows on this page: the first page's, or a page's own (subtitles').
+  const rows = submenus.filter((submenu) => submenu.parent === active?.id);
+  const open = (id: Submenu['id']) => setPage({ id, direction: 1 });
+  const goBack = () => setPage({ id: active?.parent, direction: -1 });
+  const renderRows = () =>
+    rows.map((submenu) => (
+      <SubmenuRow
+        key={submenu.id}
+        submenu={submenu}
+        onOpen={() => open(submenu.id)}
+      />
+    ));
 
   return (
-    <MenuPages page={active?.id ?? 'root'} direction={active ? 1 : -1}>
+    <MenuPages page={active?.id ?? 'root'} direction={page.direction}>
       {active ? (
         <>
           <DropdownMenuRadioGroup
@@ -178,6 +289,12 @@ const SettingsPages = () => {
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
+          {rows.length > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              {renderRows()}
+            </>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="text-muted-foreground font-medium"
@@ -189,20 +306,7 @@ const SettingsPages = () => {
           </DropdownMenuItem>
         </>
       ) : (
-        submenus.map((submenu) => (
-          <DropdownMenuItem
-            key={submenu.id}
-            closeOnClick={false}
-            onClick={() => setActiveId(submenu.id)}
-          >
-            {submenu.icon}
-            {submenu.label}
-            <span className="text-muted-foreground ml-auto flex min-w-0 items-center gap-0.5 text-xs tabular-nums">
-              <span className="truncate">{selectedLabel(submenu)}</span>
-              <MaterialSymbolsChevronRightRounded className="size-4" />
-            </span>
-          </DropdownMenuItem>
-        ))
+        renderRows()
       )}
     </MenuPages>
   );

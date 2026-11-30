@@ -1,3 +1,6 @@
+import type { SubtitleSource } from './subtitle-sources';
+
+import { OwnSubtitles } from './own-subtitles';
 import {
   isIFramePlayerCommand,
   type IFramePlayerBridgeCommand,
@@ -14,6 +17,8 @@ export abstract class IFramePlayerBridge {
   private started = false;
   /** The speed chosen, and the one played at while nudged off it. */
   private nudge?: { base: number; rate: number };
+  /** The provider's subtitles, drawn by the page instead of the player. */
+  private ownSubtitles?: OwnSubtitles;
 
   constructor(protected readonly video: HTMLVideoElement) {}
 
@@ -51,6 +56,7 @@ export abstract class IFramePlayerBridge {
       { capture: true },
     );
 
+    this.takeOverSubtitles();
     this.onStart();
   }
 
@@ -67,6 +73,11 @@ export abstract class IFramePlayerBridge {
   protected abstract handleCommand(command: IFramePlayerBridgeCommand): void;
 
   protected onStart() {}
+
+  /** The subtitle files the player's page names, for the bridge to load. */
+  protected findSubtitles(): SubtitleSource[] {
+    return [];
+  }
 
   protected postEvent(event: string, data?: unknown, answer?: unknown) {
     window.parent.postMessage({ event, data, answer }, '*');
@@ -107,6 +118,33 @@ export abstract class IFramePlayerBridge {
     }
   }
 
+  /**
+   * Hides the player's own subtitles (the bridge's `styles`, under the root's
+   * `data-hf-captions`) and answers for them. A player whose files can't be
+   * found keeps its own.
+   */
+  private takeOverSubtitles() {
+    let sources: SubtitleSource[] = [];
+    try {
+      sources = this.findSubtitles();
+    } catch {
+      // The page changed: the player keeps its subtitles.
+    }
+    if (!sources.length) return;
+
+    const subtitles = new OwnSubtitles(this.video, sources, (...event) =>
+      this.postEvent(...event),
+    );
+    this.ownSubtitles = subtitles;
+    const root = document.documentElement;
+    root.dataset.hfCaptions = '';
+    this.addCleanup(() => {
+      subtitles.destroy();
+      delete root.dataset.hfCaptions;
+      this.ownSubtitles = undefined;
+    });
+  }
+
   private addCleanup(cleanup: () => void) {
     this.cleanups.push(cleanup);
   }
@@ -120,6 +158,20 @@ export abstract class IFramePlayerBridge {
     }
     if (message.action === 'nudge') {
       this.setNudge(message.value);
+      return;
+    }
+    const subtitles = this.ownSubtitles;
+    if (message.action === 'set-subtitle-look') {
+      // A player drawing its own subtitles keeps its look.
+      void subtitles?.setLook(message.value);
+      return;
+    }
+    if (subtitles && message.action === 'get-subtitles') {
+      this.postEvent('subtitles', undefined, subtitles.labels);
+      return;
+    }
+    if (subtitles && message.action === 'set-subtitle') {
+      void subtitles.select(message.value, message.index);
       return;
     }
     // A speed or quality picked replaces the nudge: the player sets it from

@@ -38,6 +38,7 @@
     "embla-carousel-react": "^8.6.0",
     "embla-carousel-wheel-gestures": "^8.1.0",
     "html-react-parser": "^6.1.10",
+    "jassub": "2.5.37",
     "ky": "^2.2.0",
     "lucide-react": "^1.81.0",
     "marked": "^18.3.0",

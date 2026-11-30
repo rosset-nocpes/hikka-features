@@ -11,6 +11,7 @@ import PlayerSidebar from '../sidebar/player-sidebar';
 import RoomCatchUp from '../watch-together/room-catch-up';
 import ActionPopup from './action-popup';
 import BufferingIndicator from './buffering-indicator';
+import Captions from './captions';
 import Gestures from './gestures';
 import SkipSegment from './skip-segment';
 import Time from './sliders/time';
@@ -61,6 +62,7 @@ const PlayerOverlay = () => {
         )}
       >
         <Gestures />
+        <Captions />
         <ActionPopup />
         <BufferingIndicator />
         <RoomCatchUp />
@@ -70,6 +72,7 @@ const PlayerOverlay = () => {
           <SkipSegment />
           <div
             data-player-controls
+            data-player-toolbar
             onPointerDownCapture={handlePointerDownCapture}
             onClickCapture={handleClickCapture}
             className={cn(

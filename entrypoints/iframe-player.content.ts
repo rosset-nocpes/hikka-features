@@ -1,10 +1,8 @@
 import type { IFramePlayerBridgeClass } from '@/integrations/iframe-player/bridge';
 
 import { isHikkaUrl } from '@/constants/hikka';
-import {
-  findIFramePlayerBridge,
-  IFRAME_PLAYER_MATCHES,
-} from '@/integrations/iframe-player/registry';
+import { IFRAME_PLAYER_MATCHES } from '@/integrations/iframe-player/matches';
+import { findIFramePlayerBridge } from '@/integrations/iframe-player/registry';
 import { sendToBackground } from '@/utils/messaging';
 
 const PLAYER_DETECTION_TIMEOUT_MS = 15_000;

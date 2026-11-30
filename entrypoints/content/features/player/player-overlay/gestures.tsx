@@ -147,6 +147,11 @@ const Gestures = () => {
           e.preventDefault();
           handleToggleMute();
           break;
+        case 'c':
+          if (!useIFramePlayer.getState().subtitles.length) break;
+          e.preventDefault();
+          useIFramePlayer.getState().toggleSubtitles();
+          break;
         case 's':
           if (miniPlayer) break;
           e.preventDefault();

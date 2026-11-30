@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { SUBTITLE_COLORS, SUBTITLE_SIZES } from '@/constants/subtitles';
 import { usePlayer } from '@/entrypoints/content/features/player/context/player-context';
 import {
   type Recap,
@@ -10,7 +11,12 @@ import {
   type IFramePlayerEvent,
   isIFramePlayerEvent,
   sendIFramePlayerCommand,
+  type SubtitleLook,
 } from '@/integrations/iframe-player/protocol';
+import {
+  type Caption,
+  isCaptionList,
+} from '@/integrations/iframe-player/subtitle-format';
 
 interface IFramePlayerState {
   isReady: boolean;
@@ -24,6 +30,8 @@ interface IFramePlayerState {
   currentSpeed: number;
   currentSubtitle: string;
   subtitles: string[];
+  /** The subtitle lines on screen, when the extension draws them. */
+  captions: Caption[];
   speedOptions: number[];
   volume: number;
   duration: number;
@@ -49,7 +57,10 @@ interface IFramePlayerActions {
   seek: (time: number) => void;
   toggleMute: () => void;
   setCurrentQuality: (quality: string) => void;
+  /** The user's pick, remembered for the team's kind (dub or subtitles). */
   setCurrentSubtitle: (subtitle: string) => void;
+  /** Off, or back to the track last picked (else the first). */
+  toggleSubtitles: () => void;
   changeVolume: (volume: number) => void;
   changeSpeed: (speed: number) => void;
   checkBuffering: () => void;
@@ -119,6 +130,7 @@ const initialPlayback: Omit<IFramePlayerState, 'speedOptions'> = {
   currentSpeed: 1,
   currentSubtitle: '',
   subtitles: [],
+  captions: [],
   volume: 1,
   duration: 0,
   isBuffering: false,
@@ -167,14 +179,22 @@ export const useIFramePlayer = create<IFramePlayerState & IFramePlayerActions>(
     },
 
     setCurrentSubtitle: (subtitle: string) => {
-      const { subtitles } = get();
-      const index = subtitles.indexOf(subtitle);
-
-      sendIFramePlayerCommand({
-        action: 'set-subtitle',
-        value: subtitle,
-        index,
+      selectSubtitle(subtitle);
+      const kind = usePlayer.getState().team?.translationType ?? 'dub';
+      const { features, updateFeatureSettings } = useSettings.getState();
+      updateFeatureSettings('player', {
+        subtitleChoice: { ...features.player.subtitleChoice, [kind]: subtitle },
       });
+    },
+
+    toggleSubtitles: () => {
+      const { subtitles, currentSubtitle, setCurrentSubtitle } = get();
+      if (!subtitles.length) return;
+      if (currentSubtitle) {
+        setCurrentSubtitle('');
+        return;
+      }
+      setCurrentSubtitle(findSubtitle(subtitles, lastShown) ?? subtitles[0]!);
     },
 
     changeVolume: (volume: number) => {
@@ -218,12 +238,91 @@ const strings = (value: unknown) =>
     ? value.filter((item): item is string => typeof item === 'string' && !!item)
     : [];
 
-/** The selected subtitle, or the list of them. */
+/**
+ * The user's subtitle look, for the bridge, where libass draws ASS. White
+ * leaves a release's dialogue its own colour, which is nearly always white.
+ */
+const subtitleLook = (): SubtitleLook => {
+  const { subtitleRenderer, subtitleSize, subtitleColor, subtitleBackground } =
+    useSettings.getState().features.player;
+  return {
+    renderer: subtitleRenderer,
+    scale:
+      SUBTITLE_SIZES.find(({ value }) => value === subtitleSize)?.scale ?? 1,
+    color:
+      subtitleColor === 'white'
+        ? undefined
+        : SUBTITLE_COLORS.find(({ value }) => value === subtitleColor)?.color,
+    background: subtitleBackground,
+  };
+};
+
+const sendSubtitleLook = () =>
+  sendIFramePlayerCommand({
+    action: 'set-subtitle-look',
+    value: subtitleLook(),
+  });
+
+useSettings.subscribe((state, previous) => {
+  const now = state.features.player;
+  const before = previous.features.player;
+  if (
+    useIFramePlayer.getState().isReady &&
+    (now.subtitleRenderer !== before.subtitleRenderer ||
+      now.subtitleSize !== before.subtitleSize ||
+      now.subtitleColor !== before.subtitleColor ||
+      now.subtitleBackground !== before.subtitleBackground)
+  ) {
+    sendSubtitleLook();
+  }
+});
+
+/** The track last shown, which `toggleSubtitles` brings back. */
+let lastShown: string | undefined;
+
+const selectSubtitle = (subtitle: string) =>
+  sendIFramePlayerCommand({
+    action: 'set-subtitle',
+    value: subtitle,
+    index: useIFramePlayer.getState().subtitles.indexOf(subtitle),
+  });
+
+/** The track named `name` (ignoring case), if there is one. */
+const findSubtitle = (subtitles: string[], name: string | undefined) => {
+  const wanted = name?.trim().toLowerCase();
+  return wanted
+    ? subtitles.find((subtitle) => subtitle.trim().toLowerCase() === wanted)
+    : undefined;
+};
+
+/**
+ * The track to start an episode with: none until the user picks one, as
+ * the players do (a subtitled team's upload is often hard-subbed as well,
+ * so its file would show the lines twice). Then the pick for the team's
+ * kind: the same track if this upload has it, else, for subtitled teams,
+ * the first; dubs' picks are often signs only, which others' may lack.
+ */
+const startingSubtitle = (subtitles: string[]) => {
+  const kind = usePlayer.getState().team?.translationType ?? 'dub';
+  const choice = useSettings.getState().features.player.subtitleChoice[kind];
+  if (!choice) return '';
+  return (
+    findSubtitle(subtitles, choice) ??
+    (kind === 'sub' ? (subtitles[0] ?? '') : '')
+  );
+};
+
+/** The selected subtitle, or the list of them, which picks one to start. */
 const subtitles = ({ data, answer }: IFramePlayerEvent) => {
   if (data !== undefined) {
-    set({ currentSubtitle: typeof data === 'string' ? data : '' });
+    const current = typeof data === 'string' ? data : '';
+    set({ currentSubtitle: current });
+    if (current) lastShown = current;
   } else if (Array.isArray(answer)) {
-    set({ subtitles: strings(answer) });
+    const list = strings(answer);
+    set({ subtitles: list });
+    const starting = startingSubtitle(list);
+    if (starting) selectSubtitle(starting);
   }
 };
 
@@ -253,6 +352,8 @@ const PLAYER_EVENTS: Record<string, (event: IFramePlayerEvent) => void> = {
     if (iframe) requestRecaps(iframe);
     sendIFramePlayerCommand({ action: 'get-quality' });
     sendIFramePlayerCommand({ action: 'get-qualities' });
+    // Before the track, so it's drawn in the look from the start.
+    sendSubtitleLook();
     sendIFramePlayerCommand({ action: 'get-subtitles' });
     sendIFramePlayerCommand({ action: 'get-volume' });
   },
@@ -292,6 +393,7 @@ const PLAYER_EVENTS: Record<string, (event: IFramePlayerEvent) => void> = {
   'buffer-progress': ({ answer }) => set({ bufferedTime: Number(answer) }),
   subtitle: subtitles,
   subtitles,
+  captions: ({ data }) => set({ captions: isCaptionList(data) ? data : [] }),
   pip: ({ data }) => {
     const { setVideoPiPActive } = usePlayer.getState();
     if (!data) setVideoPiPActive(false);

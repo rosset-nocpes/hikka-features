@@ -33,7 +33,21 @@ export type IFramePlayerCommandPayload =
   | { action: 'set-volume'; value: number }
   | { action: 'set-speed'; value: number; index: number }
   | { action: 'set-quality'; value: string; index: number }
-  | { action: 'set-subtitle'; value: string; index: number };
+  | { action: 'set-subtitle'; value: string; index: number }
+  | { action: 'set-subtitle-look'; value: SubtitleLook };
+
+/**
+ * How the user wants subtitles drawn: libass for ASS (the release's look,
+ * with theirs on its dialogue) or the overlay for everything.
+ */
+export interface SubtitleLook {
+  renderer: 'libass' | 'simple';
+  /** Times the size. */
+  scale: number;
+  /** `#rrggbb`, or none for the release's. */
+  color?: string;
+  background: 'outline' | 'shadow' | 'box';
+}
 
 type IFramePlayerCommand = IFramePlayerCommandPayload & {
   type: typeof IFRAME_PLAYER_COMMAND_TYPE;
@@ -42,7 +56,7 @@ type IFramePlayerCommand = IFramePlayerCommandPayload & {
 /** The commands a bridge forwards to its player; the base handles the rest. */
 export type IFramePlayerBridgeCommand = Exclude<
   IFramePlayerCommandPayload,
-  { action: 'toggle-picture-in-picture' | 'nudge' }
+  { action: 'toggle-picture-in-picture' | 'nudge' | 'set-subtitle-look' }
 >;
 
 export interface IFramePlayerEvent {
@@ -91,9 +105,27 @@ export const isIFramePlayerCommand = (
       return (
         typeof candidate.value === 'string' && Number.isInteger(candidate.index)
       );
+    case 'set-subtitle-look':
+      return isSubtitleLook(candidate.value);
     default:
       return false;
   }
+};
+
+const isSubtitleLook = (value: unknown): value is SubtitleLook => {
+  if (!value || typeof value !== 'object') return false;
+  const look = value as Record<string, unknown>;
+  return (
+    (look.renderer === 'libass' || look.renderer === 'simple') &&
+    isFiniteNumber(look.scale) &&
+    look.scale > 0 &&
+    look.scale <= 4 &&
+    (look.color === undefined ||
+      (typeof look.color === 'string' && /^#[0-9a-f]{6}$/i.test(look.color))) &&
+    (look.background === 'outline' ||
+      look.background === 'shadow' ||
+      look.background === 'box')
+  );
 };
 
 /** How far a nudge may move the speed: enough to catch up, not to be heard. */

@@ -1,6 +1,7 @@
 import type { IFramePlayerBridgeCommand } from './protocol';
 
 import { IFramePlayerBridge } from './bridge';
+import { moonSubtitles } from './subtitle-sources';
 
 class PlyrQualityController {
   constructor(private readonly video: HTMLVideoElement) {}
@@ -92,7 +93,8 @@ export class PlyrBridge extends IFramePlayerBridge {
     body > .ma-promo,
     .plyr__controls,
     .plyr__control--overlaid,
-    .ma-skip-btn {
+    .ma-skip-btn,
+    :root[data-hf-captions] .plyr__captions {
       display: none !important;
     }
   `;
@@ -109,6 +111,10 @@ export class PlyrBridge extends IFramePlayerBridge {
   private waiting =
     !this.video.paused &&
     this.video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+
+  protected override findSubtitles() {
+    return moonSubtitles(this.video);
+  }
 
   protected override onStart() {
     this.listen(this.video, 'play', () => this.postEvent('play'));

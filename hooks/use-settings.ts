@@ -46,6 +46,13 @@ export const followStoredChanges = (
 
 let hasMigratedFromOldStorage = false;
 
+/** How the overlay draws the subtitles it shows in place of the player's. */
+export type SubtitleRenderer = 'libass' | 'simple';
+export type SubtitleSize = 'small' | 'medium' | 'large' | 'huge';
+export type SubtitleColor = 'white' | 'yellow' | 'cyan';
+/** An outline round the letters, a soft shadow, or a dark plate. */
+export type SubtitleBackground = 'outline' | 'shadow' | 'box';
+
 /**
  * An anime's favourite team, whichever provider plays it. Older favourites
  * have only the team's name (see findFavorite).
@@ -90,6 +97,16 @@ interface AppState {
        * skipped as they start (once each, so seeking back plays them).
        */
       skipSegments: 'off' | 'button' | 'auto';
+      /**
+       * The subtitle track last picked, by its name, for dubs and for
+       * subtitled teams; "" or unset for none.
+       */
+      subtitleChoice: Partial<Record<TranslationType, string>>;
+      /** ASS drawn exactly by libass, or by the simple overlay too. */
+      subtitleRenderer: SubtitleRenderer;
+      subtitleSize: SubtitleSize;
+      subtitleColor: SubtitleColor;
+      subtitleBackground: SubtitleBackground;
     };
     reader: {
       enabled: boolean;
@@ -166,6 +183,11 @@ export const useSettings = create<AppState>()(
           teamPriorityTranslation: 'dub',
           autoplayNext: true,
           skipSegments: 'button',
+          subtitleChoice: {},
+          subtitleRenderer: 'libass',
+          subtitleSize: 'medium',
+          subtitleColor: 'white',
+          subtitleBackground: 'outline',
         },
         reader: {
           enabled: true,
