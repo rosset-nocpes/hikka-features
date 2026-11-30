@@ -40,7 +40,7 @@ export const NOVEL_DEFAULTS: NovelPreferences = {
   fontFamily: 'font-sans',
   fontSize: 16,
   lineHeight: 1.75,
-  textWidth: NovelTextWidth.Medium,
+  textWidth: NovelTextWidth.Wide,
   justify: false,
   theme: NovelTheme.Dark,
 };
