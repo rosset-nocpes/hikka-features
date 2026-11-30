@@ -474,11 +474,11 @@ const MoreCard: FC<{
 }> = ({ count, image, username }) => {
   const href = `/u/${encodeURIComponent(username)}/favorites`;
   return (
-    <a href={href} onClick={onHikkaLinkClick} className="flex flex-col gap-2">
-      <Poster ratio={1}>
+    <Poster ratio={1}>
+      <a href={href} onClick={onHikkaLinkClick} className="flex flex-col gap-2">
         <div className="@container absolute inset-0">
           <FadeImage src={image} />
-          <div className="absolute inset-x-0 bottom-0 h-3/5 [mask-image:linear-gradient(to_top,black_60%,transparent)] backdrop-blur-lg" />
+          <div className="absolute inset-x-0 bottom-0 h-3/5 mask-[linear-gradient(to_top,black_60%,transparent)] backdrop-blur-lg" />
           <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 flex flex-col p-2 text-white @min-[8rem]:p-3">
             <div className="flex items-center justify-between gap-1">
@@ -492,7 +492,7 @@ const MoreCard: FC<{
             </span>
           </div>
         </div>
-      </Poster>
-    </a>
+      </a>
+    </Poster>
   );
 };
