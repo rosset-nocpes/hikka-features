@@ -44,11 +44,18 @@ export const favoriteSong = (song: FavoriteSong): Song => ({
 /** Hearts clicked whose change hasn't reached the list yet, by `songId`. */
 const usePending = create<Record<string, boolean>>(() => ({}));
 
+// Replaced, not merged: zustand's merge would keep a cleared song's entry.
 const setPending = (id: string, liked: boolean | undefined) =>
   usePending.setState((pending) => {
     const { [id]: _previous, ...others } = pending;
     return liked === undefined ? others : { ...others, [id]: liked };
-  });
+  }, true);
+
+/** The extension account's Hikka id, while signed in. */
+const useAccountHikkaId = () =>
+  useSettings((state) =>
+    state.convexSession ? state.userData?.hikkaId : undefined,
+  );
 
 /**
  * A user's favourite songs, followed live: anyone's (for their profile) or,
@@ -56,9 +63,7 @@ const setPending = (id: string, liked: boolean | undefined) =>
  * for the account while signed out.
  */
 export function useFavoriteSongs(hikkaId?: string) {
-  const own = useSettings((state) =>
-    state.convexSession ? state.userData?.hikkaId : undefined,
-  );
+  const own = useAccountHikkaId();
   const id = hikkaId ?? own;
   return useLiveQuery(
     convexApi.musicFavorites.list,
@@ -66,12 +71,24 @@ export function useFavoriteSongs(hikkaId?: string) {
   );
 }
 
-/** Whether the account likes each song, with clicks shown before they land. */
+/**
+ * Whether the account likes each song, with clicks shown before they land,
+ * and whether that's known: signed in, the list may still be loading, or
+ * failed to (its subscription retries).
+ */
 export function useLikedSongs() {
+  // The same check the list waits on, so `loading` always ends with it.
+  const signedIn = !!useAccountHikkaId();
   const songs = useFavoriteSongs()?.data;
   const pending = usePending();
   const liked = new Set(songs?.map(songId));
-  return (song: Song) => pending[songId(song)] ?? liked.has(songId(song));
+  return {
+    signedIn,
+    loading: signedIn && !songs,
+    // Signed out meanwhile, a click still in flight no longer shows.
+    isLiked: (song: Song) =>
+      signedIn && (pending[songId(song)] ?? liked.has(songId(song))),
+  };
 }
 
 /** The latest change of each song, by `songId`: only it clears the pending one. */
@@ -94,22 +111,32 @@ const favoriteInput = (song: Song, release?: Song['release']) => ({
 /**
  * Likes `song` or stops liking it, with its `release` for its performer's
  * full name. Signed out, this signs in first: the favourites belong to the
- * extension account, as Hikka's do to its own.
+ * extension account, as Hikka's do to its own. The heart only fills once
+ * signed in, so a login closed unfinished leaves it as it was.
  */
 export async function setSongLiked(
   song: Song,
   liked: boolean,
   release?: Song['release'],
 ) {
+  if (!account.signedIn) {
+    try {
+      await account.login();
+    } catch (error) {
+      // Closing the login tab is a choice, not a failure.
+      if (!(error instanceof Error && error.message === 'cancelled')) {
+        console.error(error);
+      }
+      return;
+    }
+    if (!account.signedIn) return;
+  }
+
   const id = songId(song);
   const change = ++lastChange;
   latestChange.set(id, change);
   setPending(id, liked);
   try {
-    if (!account.signedIn) {
-      await account.login();
-      if (!account.signedIn) return;
-    }
     if (liked) {
       await liveConvex.mutation(convexApi.musicFavorites.add, {
         song: favoriteInput(song, release),

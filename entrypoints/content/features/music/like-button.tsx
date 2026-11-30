@@ -12,8 +12,12 @@ import type { Song } from './animethemes';
 
 import { setSongLiked, useLikedSongs } from './use-music-favorites';
 
-export const likeLabel = (liked: boolean) =>
-  liked ? 'Прибрати з улюблених' : 'В улюблене';
+export const likeLabel = (liked: boolean, signedIn = true) =>
+  liked
+    ? 'Прибрати з улюблених'
+    : signedIn
+      ? 'В улюблене'
+      : 'Увійдіть, щоб додати в улюблене';
 
 /** hikka.io's heart: red and filled while the song is a favourite. */
 export const LikeIcon: FC<{ liked: boolean }> = ({ liked }) => (
@@ -36,13 +40,16 @@ interface Props {
 
 /** Adds the song to the account's favourites, or takes it out. */
 const LikeButton: FC<Props> = ({ song, release, className, tooltip }) => {
-  const liked = useLikedSongs()(song);
-  const label = likeLabel(liked);
+  const { signedIn, loading, isLiked } = useLikedSongs();
+  const liked = isLiked(song);
+  const label = likeLabel(liked, signedIn);
   const button = (
     <Button
       variant="ghost"
       size="icon-sm"
       aria-pressed={liked}
+      // Until the list arrives, a liked song would look unliked and be re-added.
+      disabled={loading}
       // A tooltip names it itself; an undefined label would override that.
       {...(tooltip ? {} : { 'aria-label': label })}
       className={cn('shrink-0', className)}

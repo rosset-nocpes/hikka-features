@@ -407,9 +407,10 @@ const SongCard: FC<CardProps> = ({ song, track, onPlay }) => {
         ) : (
           <Unplayable song={song} />
         )}
+        {/* Disabled while the account's list loads: hidden, not dimmed. */}
         <LikeButton
           song={track}
-          className="absolute top-1.5 right-1.5 bg-black/40 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-black/60 hover:text-white focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+          className="absolute top-1.5 right-1.5 bg-black/40 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-black/60 hover:text-white focus-visible:opacity-100 disabled:opacity-0 [@media(hover:none)]:opacity-100"
         />
       </Poster>
       <Hint label={song.animeTitle}>
