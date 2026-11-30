@@ -176,6 +176,13 @@ export class LayoutDialog {
   /** Where focus goes once the row or the add button it moved to is in. */
   private focusTarget?: 'item' | 'add';
   private updating = false;
+  /**
+   * The row the site is dragging, until the pass after it lands, and
+   * whether it goes above ours when both are in the same gap.
+   */
+  private siteMove?: { slug: string; first?: boolean };
+  private watchingSiteDrag = false;
+  private siteDragTimer?: ReturnType<typeof setTimeout>;
 
   update() {
     // Saving re-enters through the settings subscription; this pass
@@ -195,6 +202,8 @@ export class LayoutDialog {
   }
 
   stop() {
+    this.unwatchSiteDrag();
+    this.siteMove = undefined;
     this.endDrag?.(false);
     this.item?.remove();
     this.removeAddButton();
@@ -206,6 +215,8 @@ export class LayoutDialog {
     const columns = findColumns();
     if (columns.length === 0) {
       // Closed; whatever we added went with it.
+      this.unwatchSiteDrag();
+      this.siteMove = undefined;
       this.endDrag?.(false);
       this.item = this.addButton = this.section = undefined;
       this.seen = this.preset = this.focusTarget = undefined;
@@ -219,6 +230,9 @@ export class LayoutDialog {
     }
     this.preset = preset;
 
+    if (this.siteDragging()) this.watchSiteDrag();
+    else if (this.watchingSiteDrag) this.unwatchSiteDrag();
+
     if (this.drag) {
       if (!this.item?.isConnected) this.endDrag?.(false);
       return this.toggleHints(columns);
@@ -226,7 +240,7 @@ export class LayoutDialog {
 
     if (placement().hidden) {
       this.item?.remove();
-      this.seen = undefined;
+      this.seen = this.siteMove = undefined;
       this.showAddButton(columns);
       if (this.focusTarget === 'add') this.addButton?.focus();
     } else {
@@ -313,28 +327,97 @@ export class LayoutDialog {
    * Stays put as the site moves its rows: React shifts ours along with
    * whatever it reorders, so it goes back after the nearest row above it
    * that didn't move (or before the nearest below). The row being dragged
-   * is the one moving, wherever it was.
+   * is the one moving, wherever it was, and stays so for the pass after it
+   * lands, which a cancelled drag may have put back anywhere. The site
+   * doesn't know our row, so when it drops its dragged row into our row's
+   * gap, which of the two goes first is up to us: whichever is nearer
+   * where the row is held.
    */
   private follow(item: HTMLElement, columns: Column[]) {
     const seen = this.seen;
     const column = columns.find(({ box }) => box.contains(item));
-    if (!seen || !column || column.side !== seen.side) return;
-    const mover = slugOf(document.querySelector(SITE_DRAGGING));
-    const rows = new Map(
-      siteItems(column.box).map((row) => [slugOf(row), row] as const),
-    );
-    const steady = (slug: string) =>
-      slug === mover ? undefined : rows.get(slug);
-
-    for (const slug of seen.above) {
-      const row = steady(slug);
-      if (row) return putAfter(row, item);
+    const lifted = document.querySelector<HTMLElement>(SITE_DRAGGING);
+    const liftedSlug = slugOf(lifted);
+    if (lifted && liftedSlug !== this.siteMove?.slug) {
+      this.siteMove = liftedSlug ? { slug: liftedSlug } : undefined;
     }
-    for (const slug of seen.below) {
-      const row = steady(slug);
-      if (row) return putBefore(row, item);
+    const move = this.siteMove;
+    if (!lifted) this.siteMove = undefined;
+    if (!seen || !column || column.side !== seen.side) return;
+
+    const rows = siteItems(column.box);
+    const bySlug = new Map(rows.map((row) => [slugOf(row), row] as const));
+    const steady = (slug: string) =>
+      slug === move?.slug ? undefined : bySlug.get(slug);
+    const above = seen.above.map(steady).find(Boolean);
+    const below = above ? undefined : seen.below.map(steady).find(Boolean);
+    // The moving row (or its placeholder) when it is in our row's gap.
+    const next = above
+      ? rows[rows.indexOf(above) + 1]
+      : below
+        ? rows[rows.indexOf(below) - 1]
+        : rows.length === 1
+          ? rows[0]
+          : undefined;
+    const holder = move && slugOf(next) === move.slug ? next : undefined;
+    if (!above && !below && !holder) return;
+
+    const place = (holderFirst: boolean) => {
+      if (!holder) {
+        return above ? putAfter(above, item) : putBefore(below!, item);
+      }
+      if (holderFirst) return putAfter(holder, item);
+      // The lifted row stays with its placeholder.
+      putBefore(
+        lifted && holder.previousElementSibling === lifted ? lifted : holder,
+        item,
+      );
+    };
+
+    place(!!move?.first);
+    if (!holder || !lifted || !move) return;
+    // Measured with both in the gap, its halves stay put whichever is
+    // first. As laid out: the site slides its rows to their new places.
+    const top = Math.min(item.offsetTop, holder.offsetTop);
+    const bottom = Math.max(
+      item.offsetTop + item.offsetHeight,
+      holder.offsetTop + holder.offsetHeight,
+    );
+    const middle =
+      item.getBoundingClientRect().top - item.offsetTop + (top + bottom) / 2;
+    const held = lifted.getBoundingClientRect();
+    const first = held.top + held.height / 2 < middle;
+    if (first !== move.first) {
+      move.first = first;
+      place(first);
     }
   }
+
+  /**
+   * The site moves its rows only as the dragged one passes over another;
+   * passing over ours changes nothing for it, so the pointer is followed.
+   * The site keeps its moves to itself, so they're caught on the way in
+   * and answered once it has moved the row.
+   */
+  private watchSiteDrag() {
+    if (this.watchingSiteDrag) return;
+    this.watchingSiteDrag = true;
+    window.addEventListener('pointermove', this.onSiteDragMove, true);
+  }
+
+  private unwatchSiteDrag() {
+    this.watchingSiteDrag = false;
+    clearTimeout(this.siteDragTimer);
+    this.siteDragTimer = undefined;
+    window.removeEventListener('pointermove', this.onSiteDragMove, true);
+  }
+
+  private onSiteDragMove = () => {
+    this.siteDragTimer ??= setTimeout(() => {
+      this.siteDragTimer = undefined;
+      this.update();
+    });
+  };
 
   /** Notes where the row is, and saves it once the site isn't mid-drag. */
   private remember(item: HTMLElement, columns: Column[]) {
@@ -371,7 +454,7 @@ export class LayoutDialog {
   private resetPlacement(columns: Column[]) {
     this.endDrag?.(false);
     this.item?.remove();
-    this.seen = undefined;
+    this.seen = this.siteMove = undefined;
     const defaults = useSettings.getInitialState().features.friendsActivity;
     save({
       ...defaults,
