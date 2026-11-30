@@ -4,8 +4,6 @@ import MaterialSymbolsLoginRounded from '~icons/material-symbols/login-rounded';
 
 import type { FriendActivity } from '@/utils/convex-api';
 
-import { HFLogo } from '@/components/feature-card';
-import BlockHeader from '@/components/hikka/block-header';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import EmptyState from '@/components/ui/empty-state';
@@ -21,10 +19,12 @@ import { useHikkaViewer } from '@/utils/hikka-viewer';
 import { plural } from '@/utils/plural';
 import { formatTimestamp } from '@/utils/time';
 
+import WidgetCard from '../../core/home-widgets/widget-card';
 import { memberName } from '../player/watch-together/menu';
 import { openRoom } from '../player/watch-together/open-room';
-import { useBlockView } from './home-placement';
-import { BLOCK_TITLE } from './site-layout';
+
+/** What the block is called on the page, in the layout dialog and as a tab. */
+export const BLOCK_TITLE = 'Активність друзів';
 
 /** Who sees what: guests and other accounts nothing, at all. */
 type Mode = 'hidden' | 'sign-in' | 'friends';
@@ -254,22 +254,8 @@ const Row = ({ activity, now }: { activity: FriendActivity; now: number }) => {
   );
 };
 
-const SkeletonRow = () => (
-  <li className="flex gap-3 px-4 py-2.5">
-    <Skeleton className="aspect-[0.7] w-12 shrink-0 rounded-md" />
-    <div className="flex flex-1 flex-col justify-center gap-2">
-      <div className="flex items-center gap-1.5">
-        <Skeleton className="size-4 rounded-full" />
-        <Skeleton className="h-3 w-1/3" />
-      </div>
-      <Skeleton className="h-4 w-3/4" />
-      <Skeleton className="h-3 w-1/4" />
-    </div>
-  </li>
-);
-
 const FriendsList = () => {
-  const { data: activities, error } =
+  const { data: activities } =
     useLiveQuery(convexApi.activity.friends, {}) ?? {};
   const now = useNow();
 
@@ -279,49 +265,23 @@ const FriendsList = () => {
     void account.refreshFriends();
   }, []);
 
-  // A later result replaces the error, e.g. once the connection signs in.
-  if (error && activities === undefined) {
-    return (
-      <EmptyState
-        size="sm"
-        icon={<MaterialSymbolsGroupOutlineRounded />}
-        title="Не вдалося завантажити активність друзів"
-        description="Спробуйте оновити сторінку"
-      />
-    );
-  }
-
-  if (activities?.length === 0) {
-    return (
-      <EmptyState
-        size="sm"
-        icon={<MaterialSymbolsGroupOutlineRounded />}
-        title="Зараз ніхто не дивиться й не читає"
-        description="Тут з’являться взаємні друзі з розширенням"
-      />
-    );
-  }
+  // Nothing to show while loading, failing or with nobody watching or
+  // reading: the block takes no place on the page then.
+  if (!activities?.length) return null;
 
   return (
-    <ul className="flex flex-col py-1.5">
-      {activities === undefined ? (
-        <>
-          <SkeletonRow />
-          <SkeletonRow />
-        </>
-      ) : (
-        // A friend watching and reading at once has a row for each.
-        activities
-          .toSorted(byRecency)
-          .map((activity) => (
-            <Row
-              key={`${activity.friend.id}:${activity.contentType}`}
-              activity={activity}
-              now={now}
-            />
-          ))
-      )}
-    </ul>
+    <WidgetCard title={BLOCK_TITLE}>
+      <ul className="flex flex-col py-1.5">
+        {/* A friend watching and reading at once has a row for each. */}
+        {activities.toSorted(byRecency).map((activity) => (
+          <Row
+            key={`${activity.friend.id}:${activity.contentType}`}
+            activity={activity}
+            now={now}
+          />
+        ))}
+      </ul>
+    </WidgetCard>
   );
 };
 
@@ -355,26 +315,21 @@ const SignIn = () => {
   );
 };
 
-/** What the user's friends are watching and reading in the extension. */
+/**
+ * What the user's friends are watching and reading in the extension; to an
+ * account that hasn't signed in to it, how to see that.
+ */
 const FriendsActivityBlock = () => {
   const mode = useMode();
-
-  useEffect(() => {
-    useBlockView.setState({ visible: mode !== 'hidden' });
-  }, [mode]);
-
-  if (mode === 'hidden') return null;
-
-  return (
-    // hikka.io's widget: the header above a card, which goes edge to edge on
-    // phones in the centre column.
-    <section className="flex min-w-0 flex-col gap-3">
-      <BlockHeader title={BLOCK_TITLE} icon={<HFLogo />} />
-      <div className="surface border-border relative isolate flex min-w-0 flex-col overflow-clip rounded-lg border [:host([data-bleed])_&]:max-md:-mx-4 [:host([data-bleed])_&]:max-md:rounded-none [:host([data-bleed])_&]:max-md:border-x-0">
-        {mode === 'friends' ? <FriendsList /> : <SignIn />}
-      </div>
-    </section>
-  );
+  if (mode === 'friends') return <FriendsList />;
+  if (mode === 'sign-in') {
+    return (
+      <WidgetCard title={BLOCK_TITLE}>
+        <SignIn />
+      </WidgetCard>
+    );
+  }
+  return null;
 };
 
 export default FriendsActivityBlock;

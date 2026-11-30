@@ -1,16 +1,23 @@
 import { reducedMotion } from '@/hooks/use-floating-card';
-import { useSettings } from '@/hooks/use-settings';
 
-import { putAfter, putBefore } from '../../core/placement';
+import { putAfter, putBefore } from '../placement';
+import { icon, logo } from './icons';
 import {
-  BLOCK_TITLE,
-  icon,
-  logo,
-  placement,
+  defaultPlacement,
+  readPlacement,
   resolveSide,
+  savePlacement,
   type Side,
   slugByTitle,
-} from './site-layout';
+  type WidgetPlacement,
+} from './site-widgets';
+import {
+  findNeighbour,
+  joinAfter,
+  joinBefore,
+  OWN,
+  type OwnWidget,
+} from './widget';
 
 const COLUMN_SIDES: Record<string, Side> = {
   'Ліва панель': 'left',
@@ -18,8 +25,10 @@ const COLUMN_SIDES: Record<string, Side> = {
   'Права панель': 'right',
 };
 const HIDDEN_LABEL = 'Приховані';
-/** Where the site puts a widget brought back from hidden, if it can. */
-const DEFAULT_SIDE: Side = 'left';
+/** The extension's own "hidden" section, shared by its widgets. */
+const OWN_HIDDEN = 'data-hikka-features-hidden';
+/** A column's "drag here" hint the extension hid. */
+const HIDDEN_HINT = 'data-hikka-features-hint';
 
 /** The dialog's own looks, for when there is nothing of it to copy. */
 const ITEM_CLASS =
@@ -39,13 +48,21 @@ const SCROLL_STEP = 12;
 /** About as long as the site's rows take to settle after a drop. */
 const DROP_MS = 250;
 
-/** Marks our row and its placeholder, so neither counts as the site's. */
-const OWN = 'data-hikka-features';
 /**
  * The row the site's drag-and-drop lifts: it floats above the page while a
  * placeholder holds its place in the list.
  */
 const SITE_DRAGGING = '[data-dnd-dragging]';
+/**
+ * Counts the times one of the extension's rows was put somewhere on purpose
+ * (placed, dropped, moved by key). Only the site's re-renders are undone by
+ * following: the other rows take a count they haven't seen as their new
+ * neighbours, or two rows in one gap would keep swapping back.
+ */
+let ownMoves = 0;
+
+/** The row of an extension's widget being dragged, lifted the same way. */
+const OWN_DRAGGING = `[${OWN}][popover]`;
 
 interface Column {
   side: Side;
@@ -70,9 +87,6 @@ interface Drag {
   pointer: Point;
 }
 
-const save = (patch: Partial<ReturnType<typeof placement>>) =>
-  useSettings.getState().updateFeatureSettings('friendsActivity', patch);
-
 /** The layout dialog's columns, found by the labels above them. */
 function findColumns() {
   const columns: Column[] = [];
@@ -96,27 +110,32 @@ const currentPreset = () =>
     ?.value;
 
 /**
- * The site's rows in a column, as laid out: not ours, nor one it is
- * dragging, whose placeholder stands in for it. The box also holds a hint
- * while it's empty.
+ * The rows in a column other than widget `id`'s own (or its placeholder), as
+ * laid out: the site's and the extension's other widgets', but not a lifted
+ * one, whose placeholder stands in for it. The box also holds a hint while
+ * it's empty.
  */
-const siteItems = (box: Element) =>
+const rowsOf = (box: Element, id: string) =>
   Array.from(box.children).filter(
     (child): child is HTMLElement =>
       child instanceof HTMLDivElement &&
-      !child.hasAttribute(OWN) &&
-      !child.matches(SITE_DRAGGING),
+      child.getAttribute(OWN) !== id &&
+      !child.matches(SITE_DRAGGING) &&
+      !child.matches(OWN_DRAGGING),
   );
 
+/** A row's widget: the site's by its title, the extension's by its id. */
 const slugOf = (item: Element | null | undefined) =>
-  slugByTitle(item?.querySelector(':scope > span')?.textContent) ?? null;
+  item?.getAttribute(OWN) ??
+  slugByTitle(item?.querySelector(':scope > span')?.textContent) ??
+  null;
 
 const follows = (element: Element, other: Element) =>
   !!(element.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-/** The site rows above and below `own` in its column. */
-function around(box: Element, own: Element) {
-  const rows = siteItems(box);
+/** The other rows above and below `own` in its column. */
+function around(box: Element, own: Element, id: string) {
+  const rows = rowsOf(box, id);
   const split = rows.findIndex((row) => follows(own, row));
   return split === -1
     ? { above: rows, below: [] }
@@ -126,9 +145,9 @@ function around(box: Element, own: Element) {
 const slugs = (rows: Element[]) =>
   rows.map(slugOf).filter((slug): slug is string => !!slug);
 
-/** Into the column's slot `index`, i.e. after that many of its rows. */
-function putAt(box: Element, index: number, element: Element) {
-  const rows = siteItems(box);
+/** Into the column's slot `index`, i.e. after that many of the other rows. */
+function putAt(box: Element, index: number, element: Element, id: string) {
+  const rows = rowsOf(box, id);
   const next = rows[index];
   const last = rows.at(-1);
   if (next) putBefore(next, element);
@@ -141,6 +160,11 @@ const distance = (rect: DOMRect, { x, y }: Point) =>
     Math.max(rect.left - x, 0, x - rect.right),
     Math.max(rect.top - y, 0, y - rect.bottom),
   );
+
+/** Takes away the extension's "hidden" section once nothing is left in it. */
+function removeIfEmpty(section: HTMLElement | null | undefined) {
+  if (section && !section.lastElementChild?.childElementCount) section.remove();
+}
 
 function scrollParent(element: Element) {
   for (let node = element.parentElement; node; node = node.parentElement) {
@@ -156,18 +180,17 @@ function scrollParent(element: Element) {
 }
 
 /**
- * Puts the block in hikka.io's "customise layout" dialog as one of its rows:
- * it drags between columns like the site's, moves with the arrow keys, hides
- * with ✕ and comes back from the hidden ones. The site can't store a widget
- * it doesn't know, so where it sits is kept by the extension, as the site
- * widgets right before and after it.
+ * Puts an extension's widget in hikka.io's "customise layout" dialog as one
+ * of its rows: it drags between columns like the site's, moves with the
+ * arrow keys, hides with ✕ and comes back from the hidden ones. The site
+ * can't store a widget it doesn't know, so where it sits is kept by the
+ * extension, as the widgets right before and after it. Each of the
+ * extension's widgets has its own; they take each other's rows for the
+ * site's, except while one of them is being dragged.
  */
 export class LayoutDialog {
   private item?: HTMLElement;
   private addButton?: HTMLButtonElement;
-  /** A "hidden" section of our own, while the site shows none. */
-  private section?: HTMLElement;
-  private readonly hiddenHints = new Set<HTMLElement>();
   private seen?: Seen;
   private preset?: string;
   private drag?: Drag;
@@ -183,6 +206,30 @@ export class LayoutDialog {
   private siteMove?: { slug: string; first?: boolean };
   private watchingSiteDrag = false;
   private siteDragTimer?: ReturnType<typeof setTimeout>;
+  /** The `ownMoves` that `seen` knows of. */
+  private knownMoves = ownMoves;
+  /**
+   * Placed without a neighbour of ours whose row isn't in yet: placed again
+   * once it is, and not saved till then, or its gap would be lost.
+   */
+  private waiting = false;
+
+  constructor(
+    private readonly id: string,
+    private readonly widget: OwnWidget,
+  ) {}
+
+  private get placement() {
+    return readPlacement(this.widget.settings);
+  }
+
+  private save(patch: Partial<WidgetPlacement>) {
+    savePlacement(this.widget.settings, patch);
+  }
+
+  private rows(box: Element) {
+    return rowsOf(box, this.id);
+  }
 
   update() {
     // Saving re-enters through the settings subscription; this pass
@@ -207,8 +254,7 @@ export class LayoutDialog {
     this.endDrag?.(false);
     this.item?.remove();
     this.removeAddButton();
-    for (const hint of this.hiddenHints) hint.style.removeProperty('display');
-    this.hiddenHints.clear();
+    this.toggleHints(findColumns());
   }
 
   private sync() {
@@ -218,9 +264,9 @@ export class LayoutDialog {
       this.unwatchSiteDrag();
       this.siteMove = undefined;
       this.endDrag?.(false);
-      this.item = this.addButton = this.section = undefined;
+      this.item = this.addButton = undefined;
       this.seen = this.preset = this.focusTarget = undefined;
-      this.hiddenHints.clear();
+      this.waiting = false;
       return;
     }
 
@@ -237,21 +283,32 @@ export class LayoutDialog {
       if (!this.item?.isConnected) this.endDrag?.(false);
       return this.toggleHints(columns);
     }
+    // Another of the extension's widgets is moving its row, which shifts
+    // nothing else: stay put, and take the new neighbours after it lands.
+    if (document.querySelector(OWN_DRAGGING)) {
+      this.seen = undefined;
+      return this.toggleHints(columns);
+    }
 
-    if (placement().hidden) {
+    if (this.placement.hidden) {
       this.item?.remove();
       this.seen = this.siteMove = undefined;
+      this.waiting = false;
       this.showAddButton(columns);
       if (this.focusTarget === 'add') this.addButton?.focus();
     } else {
       this.removeAddButton();
       const item = (this.item ??= this.createItem(columns));
-      if (columns.some(({ box }) => box.contains(item))) {
+      if (this.knownMoves !== ownMoves) {
+        this.knownMoves = ownMoves;
+        this.seen = undefined;
+      }
+      if (!this.waiting && columns.some(({ box }) => box.contains(item))) {
         this.follow(item, columns);
       } else {
-        this.place(item, columns);
+        this.waiting = this.place(item, columns);
       }
-      this.remember(item, columns);
+      if (!this.waiting) this.remember(item, columns);
       if (this.focusTarget === 'item') item.focus();
     }
     this.focusTarget = undefined;
@@ -259,11 +316,13 @@ export class LayoutDialog {
   }
 
   private createItem(columns: Column[]) {
-    const sample = columns.flatMap(({ box }) => siteItems(box))[0];
+    const sample = columns
+      .flatMap(({ box }) => this.rows(box))
+      .find((row) => !row.hasAttribute(OWN));
     const item = document.createElement('div');
     item.className =
       sample?.className.replace(/\bopacity-50\b/, '') || ITEM_CLASS;
-    item.setAttribute(OWN, 'friends-activity');
+    item.setAttribute(OWN, this.id);
     // Focusable like the site's rows, and unlike theirs, it moves by key.
     item.tabIndex = 0;
     item.setAttribute('role', 'button');
@@ -282,20 +341,20 @@ export class LayoutDialog {
     const title = document.createElement('span');
     title.className =
       sample?.querySelector(':scope > span')?.className || ITEM_TITLE_CLASS;
-    title.textContent = BLOCK_TITLE;
+    title.textContent = this.widget.title;
 
     const sampleRemove = sample?.querySelector(':scope > button');
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = sampleRemove?.className || REMOVE_CLASS;
-    remove.setAttribute('aria-label', `Видалити ${BLOCK_TITLE}`);
+    remove.setAttribute('aria-label', `Видалити ${this.widget.title}`);
     remove.append(
       sampleRemove?.querySelector('svg')?.cloneNode(true) ??
         icon('x', 'size-3.5'),
     );
     remove.addEventListener('click', () => {
       if (item.contains(document.activeElement)) this.focusTarget = 'add';
-      save({ hidden: true });
+      this.save({ hidden: true });
     });
 
     item.append(grip, title, logo('size-4 shrink-0'), remove);
@@ -304,23 +363,42 @@ export class LayoutDialog {
     return item;
   }
 
-  /** Next to the same neighbours as on the page, else at its column's end. */
+  /**
+   * Next to the same neighbours as on the page, else at its column's end.
+   * Whether a neighbour of ours it would go next to has no row yet.
+   */
   private place(item: HTMLElement, columns: Column[]) {
-    const { side, after, before } = placement();
-    const rows = columns.flatMap(({ box }) => siteItems(box));
-    const row = (slug: string | null) =>
-      slug ? rows.find((candidate) => slugOf(candidate) === slug) : undefined;
-    const previous = row(after);
-    const next = row(before);
-    if (previous) return putAfter(previous, item);
-    if (next) return putBefore(next, item);
-
-    const target = resolveSide(
-      side,
-      columns.map((column) => column.side),
-    );
-    const { box } = columns.find((column) => column.side === target)!;
-    putAt(box, Infinity, item);
+    const { side, after, before } = this.placement;
+    const was = [item.parentElement, item.previousElementSibling];
+    const rows = columns.flatMap(({ box }) => this.rows(box));
+    const row = (slug: string) =>
+      rows.find((candidate) => slugOf(candidate) === slug);
+    // The page placed it next to the same rows, ours too, as far as they
+    // are there.
+    let waiting = false;
+    const missing = () => {
+      waiting = true;
+    };
+    const previous = findNeighbour(this.id, after, 'after', row, missing);
+    const next = findNeighbour(this.id, before, 'before', row, missing);
+    if (previous) joinAfter(previous.parentElement!, previous, item);
+    else if (next) joinBefore(next.parentElement!, next, item);
+    else {
+      const target = resolveSide(
+        side,
+        columns.map((column) => column.side),
+      );
+      const { box } = columns.find((column) => column.side === target)!;
+      putAt(box, Infinity, item, this.id);
+    }
+    if (
+      item.parentElement !== was[0] ||
+      item.previousElementSibling !== was[1]
+    ) {
+      // Its own placing isn't news to it: its neighbours are what it read.
+      this.knownMoves = ++ownMoves;
+    }
+    return waiting;
   }
 
   /**
@@ -345,7 +423,7 @@ export class LayoutDialog {
     if (!lifted) this.siteMove = undefined;
     if (!seen || !column || column.side !== seen.side) return;
 
-    const rows = siteItems(column.box);
+    const rows = this.rows(column.box);
     const bySlug = new Map(rows.map((row) => [slugOf(row), row] as const));
     const steady = (slug: string) =>
       slug === move?.slug ? undefined : bySlug.get(slug);
@@ -423,7 +501,7 @@ export class LayoutDialog {
   private remember(item: HTMLElement, columns: Column[]) {
     const column = columns.find(({ box }) => box.contains(item));
     if (!column) return;
-    const { above, below } = around(column.box, item);
+    const { above, below } = around(column.box, item, this.id);
     this.seen = {
       side: column.side,
       above: slugs(above).reverse(),
@@ -437,26 +515,26 @@ export class LayoutDialog {
       after: this.seen.above[0] ?? null,
       before: this.seen.below[0] ?? null,
     };
-    const current = placement();
+    const current = this.placement;
     if (
       next.side !== current.side ||
       next.after !== current.after ||
       next.before !== current.before
     ) {
-      save(next);
+      this.save(next);
     }
   }
 
   /**
    * Choosing a layout puts every site widget back in its default column,
-   * hidden ones too; the block goes back to its default spot with them.
+   * hidden ones too; the widget goes back to its default spot with them.
    */
   private resetPlacement(columns: Column[]) {
     this.endDrag?.(false);
     this.item?.remove();
     this.seen = this.siteMove = undefined;
-    const defaults = useSettings.getInitialState().features.friendsActivity;
-    save({
+    const defaults = defaultPlacement(this.widget.settings);
+    this.save({
       ...defaults,
       side: resolveSide(
         defaults.side,
@@ -465,17 +543,21 @@ export class LayoutDialog {
     });
   }
 
-  /** "Drag here" stays on a column with only our row in it otherwise. */
+  /**
+   * "Drag here" stays on a column with only the extension's rows in it
+   * otherwise; every widget's dialog agrees on that.
+   */
   private toggleHints(columns: Column[]) {
-    const own = this.drag?.placeholder ?? this.item;
     for (const { box } of columns) {
       const hint = box.querySelector<HTMLElement>(':scope > p');
       if (!hint) continue;
-      if (own && box.contains(own)) {
+      // A lifted row stays in its old column; its placeholder counts.
+      if (box.querySelector(`:scope > [${OWN}]:not([popover])`)) {
         hint.style.display = 'none';
-        this.hiddenHints.add(hint);
-      } else if (this.hiddenHints.delete(hint)) {
+        hint.setAttribute(HIDDEN_HINT, '');
+      } else if (hint.hasAttribute(HIDDEN_HINT)) {
         hint.style.removeProperty('display');
+        hint.removeAttribute(HIDDEN_HINT);
       }
     }
   }
@@ -487,34 +569,35 @@ export class LayoutDialog {
     const siteList = Array.from(scroller.querySelectorAll('label')).find(
       (label) =>
         label.textContent?.trim() === HIDDEN_LABEL &&
-        !this.section?.contains(label),
+        !label.closest(`[${OWN_HIDDEN}]`),
     )?.nextElementSibling;
+    const section = scroller.querySelector<HTMLElement>(
+      `:scope > [${OWN_HIDDEN}]`,
+    );
 
     let list: Element;
     if (siteList) {
-      this.section?.remove();
-      this.section = undefined;
       list = siteList;
     } else {
-      this.section ??= this.createSection();
-      if (this.section.parentElement !== scroller) {
-        scroller.append(this.section);
-      }
-      list = this.section.lastElementChild!;
+      const own = section ?? this.createSection();
+      if (own.parentElement !== scroller) scroller.append(own);
+      list = own.lastElementChild!;
     }
     const button = (this.addButton ??= this.createAddButton(siteList));
     if (button.parentElement !== list) list.append(button);
+    if (siteList) removeIfEmpty(section);
   }
 
   private removeAddButton() {
+    const section = this.addButton?.closest<HTMLElement>(`[${OWN_HIDDEN}]`);
     this.addButton?.remove();
     this.addButton = undefined;
-    this.section?.remove();
-    this.section = undefined;
+    removeIfEmpty(section);
   }
 
   private createSection() {
     const section = document.createElement('div');
+    section.setAttribute(OWN_HIDDEN, '');
     section.className = 'flex flex-col gap-2';
     const label = document.createElement('label');
     label.className = LABEL_CLASS;
@@ -530,7 +613,7 @@ export class LayoutDialog {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = sample?.className || ADD_CLASS;
-    button.append(icon('plus', 'size-3.5'), BLOCK_TITLE);
+    button.append(icon('plus', 'size-3.5'), this.widget.title);
     button.addEventListener('click', this.restore);
     return button;
   }
@@ -540,17 +623,17 @@ export class LayoutDialog {
     const columns = findColumns();
     if (columns.length === 0) return;
     const side = resolveSide(
-      DEFAULT_SIDE,
+      defaultPlacement(this.widget.settings).side,
       columns.map((column) => column.side),
     );
     const { box } = columns.find((column) => column.side === side)!;
     if (this.addButton?.contains(document.activeElement)) {
       this.focusTarget = 'item';
     }
-    save({
+    this.save({
       hidden: false,
       side,
-      after: slugOf(siteItems(box).at(-1)),
+      after: slugOf(this.rows(box).at(-1)),
       before: null,
     });
   };
@@ -569,8 +652,8 @@ export class LayoutDialog {
     const index = columns.findIndex(({ box }) => box.contains(item));
     if (index === -1) return;
     const { box } = columns[index]!;
-    const slot = around(box, item).above.length;
-    const count = siteItems(box).length;
+    const slot = around(box, item, this.id).above.length;
+    const count = this.rows(box).length;
     const previous = columns[index - 1]?.box;
     const next = columns[index + 1]?.box;
 
@@ -578,7 +661,7 @@ export class LayoutDialog {
     switch (event.key) {
       case 'ArrowUp':
         if (slot > 0) target = [box, slot - 1];
-        else if (previous) target = [previous, siteItems(previous).length];
+        else if (previous) target = [previous, this.rows(previous).length];
         break;
       case 'ArrowDown':
         if (slot < count) target = [box, slot + 1];
@@ -595,7 +678,8 @@ export class LayoutDialog {
     }
     event.preventDefault();
     if (!target) return;
-    putAt(...target, item);
+    putAt(...target, item, this.id);
+    ownMoves++;
     // Moving it took focus away.
     item.focus();
     item.scrollIntoView({ block: 'nearest' });
@@ -610,7 +694,8 @@ export class LayoutDialog {
       this.drag ||
       event.button !== 0 ||
       (event.target as Element).closest('button') ||
-      document.querySelector(SITE_DRAGGING)
+      document.querySelector(SITE_DRAGGING) ||
+      document.querySelector(OWN_DRAGGING)
     ) {
       return;
     }
@@ -676,6 +761,7 @@ export class LayoutDialog {
       if (!drag || this.endDrag !== end) return;
       this.drag = this.endDrag = undefined;
       this.settle(item, drag.placeholder, drop);
+      ownMoves++;
       this.seen = undefined;
       this.update();
     };
@@ -779,13 +865,13 @@ export class LayoutDialog {
       ? placeholder.offsetHeight +
         (parseFloat(getComputedStyle(box).rowGap) || 0)
       : 0;
-    const rows = siteItems(box);
+    const rows = this.rows(box);
     const slot = rows.findIndex((row) => {
       const rect = row.getBoundingClientRect();
       const below = inBox && follows(placeholder, row);
       return point.y < rect.top - (below ? shift : 0) + rect.height / 2;
     });
-    putAt(box, slot === -1 ? rows.length : slot, placeholder);
+    putAt(box, slot === -1 ? rows.length : slot, placeholder, this.id);
   }
 
   private scrollNear(element: Element, { y }: Point) {

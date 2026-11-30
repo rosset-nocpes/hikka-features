@@ -1,51 +1,3 @@
-import { useSettings } from '@/hooks/use-settings';
-
-/** Where the user put the block: its column and the widgets around it. */
-export const placement = () => useSettings.getState().features.friendsActivity;
-
-/** What the block is called on the page, in the layout dialog and as a tab. */
-export const BLOCK_TITLE = 'Активність друзів';
-
-export type Side = 'left' | 'center' | 'right';
-
-/**
- * hikka.io's homepage widgets by the slug its layout uses: the id of the
- * element each renders, and its name in the layout dialog.
- */
-export const SITE_WIDGETS: Record<string, { id: string; title: string }> = {
-  profile: { id: 'sidebar-profile', title: 'Профіль' },
-  list: { id: 'sidebar-list-stats', title: 'Список' },
-  ongoings: { id: 'ongoings', title: 'Онґоїнґи' },
-  tracker: { id: 'tracker', title: 'Дивлюсь/читаю' },
-  history: { id: 'history', title: 'Активність' },
-  schedule: { id: 'calendar', title: 'Календар' },
-  feed: { id: 'feed-widget', title: 'Стрічка' },
-  collections: { id: 'collections', title: 'Колекції' },
-  articles: { id: 'articles', title: 'Статті' },
-};
-
-export const slugByTitle = (title: string | null | undefined) =>
-  Object.entries(SITE_WIDGETS).find(
-    ([, widget]) => widget.title === title?.trim(),
-  )?.[0];
-
-/** Where the site moves a widget whose column the layout doesn't have. */
-const SIDE_FALLBACK: Record<Side, Side[]> = {
-  left: ['right', 'center'],
-  center: ['right', 'left'],
-  right: ['center', 'left'],
-};
-
-export const resolveSide = (side: Side, sides: Side[]) =>
-  sides.includes(side)
-    ? side
-    : (SIDE_FALLBACK[side].find((fallback) => sides.includes(fallback)) ??
-      sides[0]);
-
-/** Laid out, i.e. not inside something with `display: none`. */
-export const isShown = (element: Element | null | undefined) =>
-  !!element && element.getClientRects().length > 0;
-
 type Shape = [tag: 'path' | 'circle', attributes: Record<string, string>];
 
 const dot = (cx: number, cy: number): Shape => [
@@ -53,7 +5,10 @@ const dot = (cx: number, cy: number): Shape => [
   { cx: String(cx), cy: String(cy), r: '1' },
 ];
 
-/** Lucide outlines, as the site's own widgets use. */
+/**
+ * Lucide outlines, as the site's own widgets use: the dialog's controls and
+ * the widgets' tabs. A new widget's tab icon goes here.
+ */
 const ICONS = {
   users: [
     ['path', { d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' }],
@@ -79,9 +34,11 @@ const ICONS = {
   ],
 } satisfies Record<string, Shape[]>;
 
+export type IconName = keyof typeof ICONS;
+
 const SVG = 'http://www.w3.org/2000/svg';
 
-export function icon(name: keyof typeof ICONS, className: string) {
+export function icon(name: IconName, className: string) {
   const svg = document.createElementNS(SVG, 'svg');
   for (const [key, value] of Object.entries({
     viewBox: '0 0 24 24',

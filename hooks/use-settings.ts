@@ -15,6 +15,21 @@ import { DEFAULT_PROVIDER } from '@/constants/providers';
 import { LEGACY_SETTING_KEYS, STORAGE_KEYS } from '@/constants/storage';
 import { StoredValue } from '@/utils/stored-value';
 
+/**
+ * Where the user put a homepage widget of the extension's: its column and
+ * the widgets around it, the site's or the extension's (by slug or feature
+ * id); null at either end of its column, which survives storage as
+ * undefined wouldn't. hikka.io keeps its layout in the account and can't
+ * hold ours.
+ */
+export interface WidgetPlacement {
+  hidden: boolean;
+  /** Its column, for when neither neighbour is on the page. */
+  side: 'left' | 'center' | 'right';
+  after: string | null;
+  before: string | null;
+}
+
 /** For zustand's `persist`: each store is one JSON string in `storage.local`. */
 export const extensionStorage: StateStorage = {
   getItem: (name) =>
@@ -107,21 +122,8 @@ interface AppState {
     watchTogetherInvites: {
       enabled: boolean;
     };
-    /**
-     * Where the "friends' activity" block sits among the homepage's
-     * widgets, which hikka.io keeps in the account and can't hold ours.
-     */
-    friendsActivity: {
-      hidden: boolean;
-      /** Its column, for when neither neighbour is on the page. */
-      side: 'left' | 'center' | 'right';
-      /**
-       * The site widgets right before and after it, by slug; null at either
-       * end of its column, which survives storage as undefined wouldn't.
-       */
-      after: string | null;
-      before: string | null;
-    };
+    /** Where the "friends' activity" block sits on the homepage. */
+    friendsActivity: WidgetPlacement;
     editorCharacters: {
       enabled: boolean;
     };

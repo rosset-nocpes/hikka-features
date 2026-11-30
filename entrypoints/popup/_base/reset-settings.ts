@@ -1,8 +1,31 @@
+import type { WidgetPlacement } from '@/hooks/use-settings';
+
+type Features = ReturnType<typeof useSettings.getState>['features'];
+
+const isWidgetPlacement = (settings: object): settings is WidgetPlacement =>
+  'side' in settings && 'after' in settings && 'before' in settings;
+
+/**
+ * Where the user put the extension's own homepage widgets: they show again,
+ * in the same places.
+ */
+const widgetPlacements = (features: Features, defaults: Features) =>
+  Object.fromEntries(
+    Object.entries(defaults)
+      .filter(([, settings]) => isWidgetPlacement(settings))
+      .map(([name, settings]) => {
+        const { side, after, before } = features[
+          name as keyof Features
+        ] as WidgetPlacement;
+        return [name, { ...settings, side, after, before }];
+      }),
+  ) as Partial<Features>;
+
 /**
  * Sets every feature back to its defaults, except developer options and what
  * the user has made rather than switched: favourite teams, the team priority
- * (which the account keeps as well) and where the friends' activity block
- * was put on the homepage (it shows there again, though).
+ * (which the account keeps as well) and where the extension's homepage
+ * widgets were put.
  */
 export const resetPreferences = () => {
   const { features } = useSettings.getState();
@@ -12,15 +35,12 @@ export const resetPreferences = () => {
   useSettings.setState({
     features: {
       ...defaults,
+      ...widgetPlacements(features, defaults),
       player: {
         ...defaults.player,
         favoriteTeams,
         teamPriority,
         teamPriorityTranslation,
-      },
-      friendsActivity: {
-        ...features.friendsActivity,
-        hidden: defaults.friendsActivity.hidden,
       },
       devOptions: features.devOptions,
     },

@@ -19,18 +19,3 @@ export function putFirst(parent: Element, element: Element) {
 export function putLast(parent: Element, element: Element) {
   if (parent.lastElementChild !== element) parent.append(element);
 }
-
-/**
- * Right after `previous`, else right before `next`: between the same
- * neighbours as before. False when neither is there.
- */
-export function putBetween(
-  element: Element,
-  previous: Element | null | undefined,
-  next: Element | null | undefined,
-) {
-  if (previous) putAfter(previous, element);
-  else if (next) putBefore(next, element);
-  else return false;
-  return true;
-}

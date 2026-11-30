@@ -1,19 +1,18 @@
-import { create } from 'zustand';
-
-import { putAfter, putBetween, putFirst, putLast } from '../../core/placement';
+import { icon } from './icons';
 import {
-  BLOCK_TITLE,
-  icon,
   isShown,
-  placement,
-  SITE_WIDGETS,
+  readPlacement,
   type Side,
-} from './site-layout';
-
-/** Whether the block has something to show, e.g. not to a guest. */
-export const useBlockView = create<{ visible: boolean }>(() => ({
-  visible: false,
-}));
+  shown,
+  shownWidget,
+} from './site-widgets';
+import {
+  findNeighbour,
+  joinAfter,
+  joinBefore,
+  OWN,
+  type OwnWidget,
+} from './widget';
 
 /** The site's chips, for when there is no tab to copy. */
 const CHIP_CLASS =
@@ -21,18 +20,7 @@ const CHIP_CLASS =
 const IDLE_CHIP_CLASS = `${CHIP_CLASS} bg-secondary/40 text-muted-foreground hover:bg-accent`;
 const ACTIVE_CHIP_CLASS = `${CHIP_CLASS} border-primary-foreground/40 bg-primary-foreground/15 text-primary-foreground`;
 
-const TAB_ID = 'widget-tab-friends-activity';
-
-const shown = (selector: string) =>
-  Array.from(document.querySelectorAll(selector)).find(isShown);
-
-/** The shown copy of a widget: the page renders sidebars twice for widths. */
-const shownWidget = (slug: string | null) => {
-  const id = slug && SITE_WIDGETS[slug]?.id;
-  return id ? shown(`[id="${id}"]`) : undefined;
-};
-
-/** A column of `side`, or the nearest one, for a block without neighbours. */
+/** A column of `side`, or the nearest one, for a widget without neighbours. */
 function columnFor(side: Side) {
   const columnIn = (aside?: Element) =>
     aside?.querySelector(':scope > div:last-child') ?? undefined;
@@ -56,9 +44,9 @@ const shownTabList = () =>
   ).find((list) => isShown(list.parentElement));
 
 /**
- * Keeps the block among the homepage's widgets where the user put it: next
- * to the same neighbours, in whichever copy of the layout the width shows,
- * or as a tab of its own where phones turn sidebars into tabs.
+ * Keeps an extension's widget among the homepage's where the user put it:
+ * next to the same neighbours, in whichever copy of the layout the width
+ * shows, or as a tab of its own where phones turn sidebars into tabs.
  */
 export class HomePlacement {
   private chip?: HTMLButtonElement;
@@ -73,14 +61,26 @@ export class HomePlacement {
   };
   private chipClasses = { idle: IDLE_CHIP_CLASS, active: ACTIVE_CHIP_CLASS };
 
-  /** The block draws its own card; the host only holds its place. */
-  constructor(private readonly host: HTMLElement) {
+  /**
+   * The widget draws its own card; the host only holds its place.
+   * `hasContent`: whether the widget renders anything, e.g. not to a guest.
+   */
+  constructor(
+    private readonly id: string,
+    private readonly widget: OwnWidget,
+    private readonly host: HTMLElement,
+    private readonly hasContent: () => boolean,
+  ) {
     host.style.minWidth = '0';
   }
 
+  private get tabId() {
+    return `widget-tab-${this.id}`;
+  }
+
   update() {
-    const { hidden, side, after, before } = placement();
-    const visible = !hidden && useBlockView.getState().visible;
+    const { hidden, side, after, before } = readPlacement(this.widget.settings);
+    const visible = !hidden && this.hasContent();
     const tabs = visible && side !== 'center' ? shownTabList() : undefined;
 
     if (tabs) {
@@ -106,9 +106,15 @@ export class HomePlacement {
     after: string | null,
     before: string | null,
   ) {
-    if (!putBetween(this.host, shownWidget(after), shownWidget(before))) {
+    const previous = findNeighbour(this.id, after, 'after', shownWidget);
+    const next = previous
+      ? undefined
+      : findNeighbour(this.id, before, 'before', shownWidget);
+    if (previous) joinAfter(previous.parentElement!, previous, this.host);
+    else if (next) joinBefore(next.parentElement!, next, this.host);
+    else {
       const column = columnFor(side);
-      if (column) putLast(column, this.host);
+      if (column) joinBefore(column, null, this.host);
     }
   }
 
@@ -120,30 +126,35 @@ export class HomePlacement {
   ) {
     const chip = (this.chip ??= this.createChip());
     if (this.tabList !== tabs) {
-      // Choosing one of the site's tabs closes ours.
-      this.tabList?.removeEventListener('click', this.handleSiteTab, true);
-      tabs.addEventListener('click', this.handleSiteTab, true);
+      // Choosing any other tab, the site's or another widget's, closes ours.
+      this.tabList?.removeEventListener('click', this.handleOtherTab, true);
+      tabs.addEventListener('click', this.handleOtherTab, true);
       this.tabList = tabs;
     }
+    // The site's own tabs; the extension's other widgets have chips too.
     const siteTabs = Array.from(
       tabs.querySelectorAll<HTMLElement>(':scope > [role="tab"]'),
-    ).filter((tab) => tab !== chip);
+    ).filter((tab) => !tab.hasAttribute(OWN));
     this.learnChipClasses(siteTabs);
 
-    const tab = (slug: string | null) =>
-      slug ? tabs.querySelector(`#widget-tab-${slug}`) : null;
-    if (!putBetween(chip, tab(after), tab(before))) {
-      if (side === 'left') putFirst(tabs, chip);
-      else putLast(tabs, chip);
-    }
+    const tab = (slug: string) =>
+      tabs.querySelector(`:scope > [id="widget-tab-${slug}"]`);
+    const previous = findNeighbour(this.id, after, 'after', tab);
+    const next = previous
+      ? undefined
+      : findNeighbour(this.id, before, 'before', tab);
+    if (previous) joinAfter(tabs, previous, chip);
+    else if (next) joinBefore(tabs, next, chip);
+    else if (side === 'left') joinAfter(tabs, null, chip);
+    else joinBefore(tabs, null, chip);
 
     // The panel sits below the tab row; ours goes right after it.
     const rail = tabs.parentElement!;
     const container = rail.parentElement!;
     const panel = container.querySelector<HTMLElement>(
-      ':scope > [role="tabpanel"]',
+      `:scope > [role="tabpanel"]:not([${OWN}])`,
     );
-    putAfter(panel ?? rail, this.host);
+    joinAfter(container, panel ?? rail, this.host);
 
     if (this.tabActive && panel && this.covered?.panel !== panel) {
       this.cover(siteTabs, panel);
@@ -173,21 +184,22 @@ export class HomePlacement {
   private createChip() {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.id = TAB_ID;
+    chip.id = this.tabId;
+    chip.setAttribute(OWN, this.id);
     chip.setAttribute('role', 'tab');
-    chip.setAttribute('aria-controls', 'widget-panel-friends-activity');
-    chip.append(icon('users', 'size-4 shrink-0'), BLOCK_TITLE);
+    chip.setAttribute('aria-controls', `widget-panel-${this.id}`);
+    chip.append(icon(this.widget.icon, 'size-4 shrink-0'), this.widget.title);
     chip.addEventListener('click', () => {
       this.tabActive = true;
       this.update();
     });
-    this.host.id = 'widget-panel-friends-activity';
+    this.host.id = `widget-panel-${this.id}`;
     this.host.setAttribute('role', 'tabpanel');
-    this.host.setAttribute('aria-labelledby', TAB_ID);
+    this.host.setAttribute('aria-labelledby', this.tabId);
     return chip;
   }
 
-  private handleSiteTab = (event: Event) => {
+  private handleOtherTab = (event: Event) => {
     const tab = (event.target as Element).closest('[role="tab"]');
     if (!tab || tab === this.chip || !this.tabActive) return;
     this.tabActive = false;
@@ -222,7 +234,7 @@ export class HomePlacement {
     if (!this.chip) return;
     this.uncover();
     this.tabActive = false;
-    this.tabList?.removeEventListener('click', this.handleSiteTab, true);
+    this.tabList?.removeEventListener('click', this.handleOtherTab, true);
     this.tabList = undefined;
     this.chip.remove();
     this.chip = undefined;

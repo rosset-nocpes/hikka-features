@@ -28,7 +28,7 @@ const CommunitySettings = () => {
           inverted
           icon={<MaterialSymbolsDiversity3Rounded />}
           label="Активність друзів"
-          description="Що друзі дивляться й читають"
+          description="З’являється, коли друзі щось дивляться чи читають"
         />
         {signedIn && (
           <FeatureSwitch
