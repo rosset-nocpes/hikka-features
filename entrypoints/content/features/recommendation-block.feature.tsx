@@ -87,7 +87,6 @@ const RecommendationBlock: FC<{ container: HTMLElement }> = ({ container }) => {
                   key={item.slug}
                   item={item}
                   container={container}
-                  newTab
                 />
               ))}
             </div>
