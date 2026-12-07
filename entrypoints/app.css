@@ -434,6 +434,23 @@
   }
 }
 
+/* A title's cover, drifting slower than the page as it scrolls away. */
+@utility cover-parallax {
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: cover-parallax linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 20rem;
+    }
+  }
+}
+
+@keyframes cover-parallax {
+  to {
+    translate: 0 35%;
+  }
+}
+
 /* The music player's "now playing" bars. */
 @keyframes equalizer {
   0%,

@@ -73,20 +73,35 @@ const usePageContent = () => {
   return isCharacter ? character : { data: edited, isLoading: false };
 };
 
-/** An AniList banner for the page: the title's, or a character's anime's. */
-const useMediaCover = () => {
+/** Loads and decodes `url`, so it shows whole; null if it fails to. */
+const decodeImage = async (url: string) => {
+  const image = new Image();
+  image.src = url;
+  return image.decode().then(
+    () => url,
+    () => null,
+  );
+};
+
+/**
+ * An AniList banner for the page: the title's, or a character's anime's.
+ * It resolves once the image is decoded and ready to paint.
+ */
+const useMediaCover = (enabled = true) => {
   const { data, isLoading } = usePageContent();
 
   return useQuery({
     queryKey: ['media-cover', data?.data_type, data?.slug],
     queryFn: async () => {
       const media = await coverMedia(data!);
-      return media && (await fetchBannerImage(media));
+      const banner = media && (await fetchBannerImage(media));
+      return banner ? await decodeImage(banner) : null;
     },
     retry: false,
-    staleTime: 0,
-    gcTime: 0,
-    enabled: !!data && !isLoading,
+    // Banners hardly change: going back to a title shows its cover at once.
+    staleTime: Infinity,
+    gcTime: 30 * 60 * 1000,
+    enabled: enabled && !!data && !isLoading,
   });
 };
 
