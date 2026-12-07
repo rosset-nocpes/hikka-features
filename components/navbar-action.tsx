@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { RotatingText } from '@/components/animate-ui/text/rotating';
 import SwapIcon from '@/components/swap-icon';
 import { Button } from '@/components/ui/button';
-import { ButtonGroup } from '@/components/ui/button-group';
 import { Spinner } from '@/components/ui/spinner';
 import { reveal } from '@/utils/motion';
 
@@ -44,9 +43,12 @@ const NavbarAction: FC<Props> = ({
           // Clipped for the reveal, with room for a badge over the corner.
           className="flex gap-2 overflow-clip [overflow-clip-margin:0.5rem]"
         >
-          <ButtonGroup
+          {/* A plain group: ButtonGroup's corner rules count only its direct
+              children, and the menu comes wrapped to grow in. */}
+          <div
+            role="group"
             className={cn(
-              'rounded-md',
+              'flex rounded-md transition-colors duration-200',
               split &&
                 // A hovered segment needs more contrast than `muted` has over the fill.
                 'bg-muted/50 dark:bg-muted/40 *:data-slot:hover:bg-foreground/6 *:data-slot:aria-expanded:bg-foreground/6',
@@ -57,7 +59,10 @@ const NavbarAction: FC<Props> = ({
               size="md"
               // Phones' navbar only fits the icon; the label still names it.
               aria-label={statusText(status, label) || undefined}
-              className={cn('gap-2 max-sm:px-2.5', split && 'sm:pr-2.5')}
+              className={cn(
+                'gap-2 max-sm:px-2.5',
+                split && 'rounded-r-none sm:pr-2.5',
+              )}
               disabled={!status.found}
               onClick={onClick}
             >
@@ -71,13 +76,21 @@ const NavbarAction: FC<Props> = ({
                 <RotatingText text={statusText(status, label)} />
               </div>
             </Button>
-            {split && (
-              <>
-                <div aria-hidden className="bg-border my-2.5 w-px" />
-                {menu}
-              </>
-            )}
-          </ButtonGroup>
+            {/* Grows in once found rather than popping in beside the label. */}
+            <AnimatePresence initial={false}>
+              {split && (
+                <motion.div
+                  key="menu"
+                  {...reveal('width')}
+                  // Room for the count badge over the corner.
+                  className="*:data-slot:hover:bg-foreground/6 *:data-slot:aria-expanded:bg-foreground/6 flex overflow-clip [overflow-clip-margin:0.5rem] *:data-slot:rounded-l-none"
+                >
+                  <div aria-hidden className="bg-border my-2.5 w-px shrink-0" />
+                  {menu}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
           {/* The joined menu sets the actions apart well enough on phones,
               whose navbar has no room to spare. */}
           <div className={cn('bg-secondary w-px', split && 'max-sm:hidden')} />
