@@ -4,7 +4,7 @@ import { convexApi } from '@/utils/convex-api';
 import { convex } from '@/utils/convex-client';
 
 /** The page's anime's Ukrainian poster, from the extension's catalog. */
-const useLocalizedPoster = () => {
+const useLocalizedPoster = (enabled = true) => {
   const { slug } = usePageStore();
 
   return useQuery({
@@ -17,7 +17,7 @@ const useLocalizedPoster = () => {
     retry: false,
     staleTime: 0,
     gcTime: 0,
-    enabled: !!slug,
+    enabled: enabled && !!slug,
   });
 };
 
