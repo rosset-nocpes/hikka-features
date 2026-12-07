@@ -96,7 +96,7 @@ export default defineConfig({
         {
           // Injected into hikka.io's own world for its router.
           matches: HIKKA_MATCHES,
-          resources: ['hikka-router.js', 'hf-x-cpr.svg', 'hf-x-cpr-dark.svg'],
+          resources: ['hikka-router.js'],
         },
       ],
       browser_specific_settings: {

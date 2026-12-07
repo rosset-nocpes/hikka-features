@@ -7,8 +7,7 @@ import ShowMoreList from '@/components/hikka/show-more-list';
 import TeamLogo from '@/components/hikka/team-logo';
 import EmptyState from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CPR_CATALOG_URL } from '@/constants/links';
-import { NEW_TAB, teamPagePath } from '@/utils/hikka-router';
+import { teamPagePath } from '@/utils/hikka-router';
 import { describeReleases } from '@/utils/team-releases';
 
 import { BaseFeature } from '../core/base-feature';
@@ -42,8 +41,8 @@ const SkeletonRow = () => (
 );
 
 /**
- * Teams that dubbed or subtitled the anime, from the extension's catalog,
- * the CPR catalog and the player, each linking to its page.
+ * Teams that dubbed or subtitled the anime, from the extension's catalog
+ * and the players, each linking to its page.
  */
 const FandubBlock = () => {
   const { enabled } = useSettings().features.fandubBlock;
@@ -54,20 +53,7 @@ const FandubBlock = () => {
   return (
     <AnimatePresence>
       {enabled && (
-        <FeatureCard
-          title="Від команд"
-          to={teamPagePath()}
-          badge={
-            <a href={CPR_CATALOG_URL} {...NEW_TAB}>
-              <img
-                src={browser.runtime.getURL(
-                  hikkaTheme.isDark ? '/hf-x-cpr.svg' : '/hf-x-cpr-dark.svg',
-                )}
-                style={{ height: '20px' }}
-              />
-            </a>
-          }
-        >
+        <FeatureCard title="Від команд" to={teamPagePath()}>
           {isLoading ? (
             <div className="flex flex-col gap-1">
               {Array.from({ length: SHOWN_TEAMS }, (_, i) => (

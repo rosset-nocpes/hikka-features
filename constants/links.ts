@@ -35,5 +35,3 @@ export const EDIT_RULES_URL =
   'https://github.com/hikka-io/rules/blob/main/RULES.md';
 export const EDIT_RULES_SOURCE_URL =
   'https://raw.githubusercontent.com/hikka-io/rules/main/RULES.md';
-/** The catalogue of Ukrainian fandub teams. */
-export const CPR_CATALOG_URL = 'https://drbryanman.github.io/CPRcatalog/#/';

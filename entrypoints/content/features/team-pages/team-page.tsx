@@ -80,6 +80,7 @@ const SITE_NAMES: Record<string, string> = {
   'discord.com': 'Discord',
   'discord.gg': 'Discord',
   'twitch.tv': 'Twitch',
+  'drbryanman.github.io': 'VOC-ALL',
 };
 
 const hostname = (url: string) => {
