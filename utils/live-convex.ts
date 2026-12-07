@@ -14,6 +14,7 @@ import {
 } from '@/constants/account';
 import { useSettings } from '@/hooks/use-settings';
 import { sendToBackground } from '@/utils/messaging';
+import { pageWebSocket } from '@/utils/page-network';
 
 import { convex, requireConvexUrl } from './convex-client';
 
@@ -47,7 +48,11 @@ class LiveConnection {
 
   constructor(url: string) {
     // Otherwise hikka.io would ask to confirm leaving while a call is pending.
-    this.client = new ConvexClient(url, { unsavedChangesWarning: false });
+    this.client = new ConvexClient(url, {
+      unsavedChangesWarning: false,
+      // So the backend sees hikka.io as the origin in Firefox too.
+      webSocketConstructor: pageWebSocket(),
+    });
     this.authenticate();
     this.stops = [
       this.client.subscribeToConnectionState(

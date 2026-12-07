@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { HikkaContent, HikkaOst } from '@/hooks/use-hikka';
 
 import { ANIMETHEMES_GRAPHQL_URL } from '@/constants/links';
+import { pageFetch } from '@/utils/page-network';
 
 const ENDPOINT = ANIMETHEMES_GRAPHQL_URL;
 
@@ -165,24 +166,6 @@ export const findTheme = (ost: HikkaOst, themes: AnimeTheme[]) => {
   );
 };
 
-/** Firefox's own globals in a content script. */
-interface FirefoxContentScope {
-  content?: Window;
-  cloneInto?: <T>(value: T, target: object) => T;
-}
-
-/**
- * `fetch` as hikka.io makes it. Firefox sends a content script's requests as
- * the extension's, which AnimeThemes' API refuses (a network error), so they
- * go through the page's `fetch` there; Chrome already sends them as the page.
- */
-const pageFetch = (url: string, init: RequestInit) => {
-  const { content, cloneInto } = globalThis as FirefoxContentScope;
-  return content?.fetch && cloneInto
-    ? content.fetch(url, cloneInto(init, content))
-    : fetch(url, init);
-};
-
 const fetchThemes = async (malId: number) => {
   const response = await pageFetch(ENDPOINT, {
     method: 'POST',
@@ -190,7 +173,6 @@ const fetchThemes = async (malId: number) => {
     body: JSON.stringify({ query: QUERY, variables: { id: [malId] } }),
   });
   if (!response.ok) throw new Error(`AnimeThemes: HTTP ${response.status}`);
-  // Parsed here: Firefox's page objects are only partly readable from here.
   const { data } = JSON.parse(await response.text()) as ThemesResponse;
   // No such anime (or a GraphQL error): nothing to play, not a failure to retry.
   return (

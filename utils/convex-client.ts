@@ -14,6 +14,7 @@ import {
 } from '@/utils/compatibility';
 import { convexApi } from '@/utils/convex-api';
 import { sendToBackground } from '@/utils/messaging';
+import { pageFetch } from '@/utils/page-network';
 
 const CONVEX_URL = import.meta.env.WXT_CONVEX_URL ?? '';
 export const CONVEX_SITE_URL = import.meta.env.WXT_CONVEX_SITE_URL ?? '';
@@ -35,7 +36,7 @@ class Convex {
 
   /** A client of its own, e.g. for one account call's token. */
   createClient() {
-    return new ConvexHttpClient(requireConvexUrl());
+    return new ConvexHttpClient(requireConvexUrl(), { fetch: pageFetch });
   }
 
   /** Asks the backend whether it still serves this build, and stores it. */
