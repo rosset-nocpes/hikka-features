@@ -8,12 +8,13 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarSeparator,
 } from '@/components/ui/sidebar';
 
 import { closeReader } from '../../reader';
 import ChapterList from './chapter-list';
+import ListToolbar from './list-toolbar';
 import ReaderSettings from './settings/reader-settings';
-import SortOptions from './sort-options';
 
 const ReaderSidebar = () => {
   return (
@@ -34,8 +35,9 @@ const ReaderSidebar = () => {
           </div>
           <div className="h-8 w-8" />
         </div>
-        <SortOptions />
+        <ListToolbar />
       </SidebarHeader>
+      <SidebarSeparator className="mx-0" />
       <SidebarContent>
         <ScrollArea className="h-full" scrollFade>
           <ChapterList />

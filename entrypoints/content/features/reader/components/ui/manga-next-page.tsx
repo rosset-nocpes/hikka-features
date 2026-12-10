@@ -26,7 +26,7 @@ export const ChapterEnd = ({ className }: { className?: string }) => {
 
   if (!data || !currentChapter) return;
 
-  const next = adjacentChapter(data, settings.translator, currentChapter, 1);
+  const next = adjacentChapter(data, settings.translators, currentChapter, 1);
 
   return (
     <div
@@ -72,7 +72,7 @@ const MangaNextPage = () => {
 
   if (!data || !currentChapter) return;
 
-  const next = adjacentChapter(data, settings.translator, currentChapter, 1);
+  const next = adjacentChapter(data, settings.translators, currentChapter, 1);
 
   return (
     <>

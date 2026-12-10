@@ -6,6 +6,7 @@ import type {
   NovelPreferences,
   ReaderSettings,
   SortBy,
+  TranslatorFilter,
 } from './reader.types';
 
 import {
@@ -224,4 +225,48 @@ const write = async (settings: ReaderSettings | undefined) => {
     sortBy: settings.sortBy,
     keepAwake: settings.keepAwake,
   });
+};
+
+/** Each title's translator filter by its slug, as Mihon keeps one per manga. */
+const storedFilters = new StoredValue<Record<string, TranslatorFilter>>(
+  STORAGE_KEYS.readerTranslatorFilters,
+);
+let savingFilters: Promise<void> = Promise.resolve();
+
+const readFilters = async (): Promise<Record<string, TranslatorFilter>> => {
+  const saved: unknown = await storedFilters.get().catch(() => undefined);
+  return saved && typeof saved === 'object' && !Array.isArray(saved)
+    ? (saved as Record<string, TranslatorFilter>)
+    : {};
+};
+
+const keyList = (value: unknown) =>
+  Array.isArray(value)
+    ? value.filter((key): key is string => typeof key === 'string')
+    : [];
+
+/** The translator filter saved for `slug`, after any save under way. */
+export const loadTranslatorFilter = async (
+  slug: string,
+): Promise<TranslatorFilter> => {
+  await savingFilters;
+  const saved = (await readFilters())[slug];
+  return { include: keyList(saved?.include), exclude: keyList(saved?.exclude) };
+};
+
+/** Saves `slug`'s filter, or forgets it once it filters nothing. */
+export const saveTranslatorFilter = (
+  slug: string,
+  filter: TranslatorFilter,
+) => {
+  savingFilters = savingFilters
+    .then(async () => {
+      const { [slug]: _previous, ...others } = await readFilters();
+      const empty = !filter.include.length && !filter.exclude.length;
+      await storedFilters.set(empty ? others : { ...others, [slug]: filter });
+    })
+    .catch((error) =>
+      console.error('Failed to save the reader filter:', error),
+    );
+  return savingFilters;
 };

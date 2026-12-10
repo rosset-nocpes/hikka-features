@@ -13,16 +13,22 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubItem,
 } from '@/components/ui/sidebar';
 import { hikkaTracker } from '@/utils/hikka-tracker';
 
-import { allChapters, missingBelow, sortVolumes } from '../../../chapters';
+import type { Chapter } from '../../../reader.types';
+
+import {
+  allChapters,
+  chapterCount,
+  missingBelow,
+  sortVolumes,
+  volumeLabel,
+} from '../../../chapters';
 import useReadData from '../../../hooks/use-read-data';
 import { useReader } from '../../../hooks/use-reader';
 import { ReaderContentMode, ReaderOrderBy } from '../../../reader.enums';
-import ChapterRow from './chapter-row';
+import ChapterRow, { numberColumn } from './chapter-row';
 
 const VolumesView = () => {
   const { currentChapter, settings } = useReader(
@@ -31,7 +37,7 @@ const VolumesView = () => {
       settings: state.settings,
     })),
   );
-  const { sortBy, translator } = settings;
+  const { sortBy, translators } = settings;
   const { data } = useReadData();
   const volumes =
     data?.displayMode === ReaderContentMode.Volumes ? data.volumes : undefined;
@@ -46,8 +52,8 @@ const VolumesView = () => {
   }
 
   const sortedVolumes = useMemo(
-    () => sortVolumes(volumes ?? [], sortBy, translator),
-    [volumes, sortBy, translator],
+    () => sortVolumes(volumes ?? [], sortBy, translators),
+    [volumes, sortBy, translators],
   );
 
   const descending = sortBy.order !== ReaderOrderBy.Ascending;
@@ -69,63 +75,84 @@ const VolumesView = () => {
     [data],
   );
 
+  const numberWidth = useMemo(() => numberColumn(allChapters(data)), [data]);
+
   if (!volumes) return;
   const progress = hikkaTracker.progress;
 
   return (
     <SidebarGroup>
       <SidebarMenu>
-        {sortedVolumes.map((volume) => (
-          <Collapsible
-            key={volume.number}
-            open={openVolumes[volume.number] ?? false}
-            render={<SidebarMenuItem />}
-            onOpenChange={(open) =>
-              setOpenVolumes((volumes) => ({
-                ...volumes,
-                [volume.number]: open,
-              }))
-            }
-            className="group/collapsible"
-          >
-            <CollapsibleTrigger
-              render={
-                <SidebarMenuButton
-                  size="md"
-                  className="group-data-open/collapsible:bg-sidebar-accent sticky top-0 z-10 font-medium duration-200 group-data-open/collapsible:rounded-b-none"
-                >
-                  <span>Том {volume.number}</span>
-                  <MaterialSymbolsChevronRightRounded className="ml-auto transition-transform duration-200 group-data-open/collapsible:rotate-90" />
-                </SidebarMenuButton>
-              }
-            />
-            <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 ease-out data-ending-style:h-0 data-starting-style:h-0">
-              <SidebarMenuSub>
-                {volume.chapters.map((chapter) => {
-                  const missing = missingById.get(chapter.id) ?? 0;
-                  const divider = missing > 0 && (
-                    <SidebarMenuSubItem>
-                      <MissingDivider count={missing} noun="chapter" />
-                    </SidebarMenuSubItem>
-                  );
+        {sortedVolumes.map((volume) => {
+          const isRead = (chapter: Chapter) =>
+            (readingOrder.get(chapter.id) ?? 0) < progress;
+          const read = volume.chapters.filter(isRead).length;
+          const total = volume.chapters.length;
 
-                  return (
-                    <Fragment key={chapter.id}>
-                      {!descending && divider}
-                      <SidebarMenuSubItem>
-                        <ChapterRow
-                          chapter={chapter}
-                          read={(readingOrder.get(chapter.id) ?? 0) < progress}
-                        />
-                      </SidebarMenuSubItem>
-                      {descending && divider}
-                    </Fragment>
-                  );
-                })}
-              </SidebarMenuSub>
-            </CollapsibleContent>
-          </Collapsible>
-        ))}
+          return (
+            <Collapsible
+              key={volume.number}
+              open={openVolumes[volume.number] ?? false}
+              render={<SidebarMenuItem />}
+              onOpenChange={(open) =>
+                setOpenVolumes((volumes) => ({
+                  ...volumes,
+                  [volume.number]: open,
+                }))
+              }
+              className="group/collapsible"
+            >
+              {/* Stays at the top while its chapters scroll by, so a long
+                  volume folds from anywhere in it. */}
+              <CollapsibleTrigger
+                render={
+                  <SidebarMenuButton
+                    className={cn(
+                      'sticky top-0 z-10 h-9 bg-(--chapter-list-bg,var(--sidebar-background)) font-medium',
+                      read === total && 'text-muted-foreground',
+                    )}
+                  >
+                    <MaterialSymbolsChevronRightRounded className="text-muted-foreground transition-transform duration-200 group-data-open/collapsible:rotate-90" />
+                    <span className="min-w-0 flex-1 truncate">
+                      {volumeLabel(volume.number)}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 text-xs font-normal tabular-nums">
+                      {read > 0 && read < total
+                        ? `${read} з ${total}`
+                        : chapterCount(total)}
+                    </span>
+                  </SidebarMenuButton>
+                }
+              />
+              <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 ease-out data-ending-style:h-0 data-starting-style:h-0">
+                <ul className="flex flex-col gap-1 pt-1 pb-3">
+                  {volume.chapters.map((chapter) => {
+                    const missing = missingById.get(chapter.id) ?? 0;
+                    const divider = missing > 0 && (
+                      <li>
+                        <MissingDivider count={missing} noun="chapter" />
+                      </li>
+                    );
+
+                    return (
+                      <Fragment key={chapter.id}>
+                        {!descending && divider}
+                        <li>
+                          <ChapterRow
+                            chapter={chapter}
+                            read={isRead(chapter)}
+                            numberWidth={numberWidth}
+                          />
+                        </li>
+                        {descending && divider}
+                      </Fragment>
+                    );
+                  })}
+                </ul>
+              </CollapsibleContent>
+            </Collapsible>
+          );
+        })}
       </SidebarMenu>
     </SidebarGroup>
   );
