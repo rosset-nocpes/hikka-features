@@ -421,20 +421,16 @@ const ReaderSettings = () => {
           side="left"
           trigger={
             <SidebarMenuButton
-              size="lg"
-              className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
+              aria-label={detail ? `Налаштування: ${detail}` : undefined}
+              className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground h-9 gap-2.5 px-2.5 font-medium"
             >
-              <div className="bg-sidebar-accent flex size-8 shrink-0 items-center justify-center rounded-lg">
-                <MaterialSymbolsTuneRounded className="size-4.5" />
-              </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">Налаштування</span>
-                {detail && (
-                  <span className="text-muted-foreground truncate text-xs">
-                    {detail}
-                  </span>
-                )}
-              </div>
+              <MaterialSymbolsTuneRounded className="text-muted-foreground size-4.5!" />
+              <span className="shrink-0">Налаштування</span>
+              {detail && (
+                <span className="text-muted-foreground ml-auto min-w-0 truncate text-xs font-normal">
+                  {detail}
+                </span>
+              )}
             </SidebarMenuButton>
           }
         />

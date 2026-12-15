@@ -43,6 +43,7 @@ const ReaderSidebar = () => {
           <ChapterList />
         </ScrollArea>
       </SidebarContent>
+      <SidebarSeparator className="mx-0" />
       <SidebarFooter>
         <ReaderSettings />
       </SidebarFooter>
