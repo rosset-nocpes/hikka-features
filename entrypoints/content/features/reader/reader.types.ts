@@ -47,6 +47,17 @@ export type ReaderContent =
 /*
  * Settings
  */
+
+/**
+ * Translators a title's chapters are filtered by, as keys from
+ * `translatorKey`, the way Mihon filters scanlators: with any included, only
+ * chapters one of them worked on show; chapters any excluded one worked on
+ * never do.
+ */
+export interface TranslatorFilter {
+  include: string[];
+  exclude: string[];
+}
 export interface SortBy {
   field: ReaderSortBy;
   order: ReaderOrderBy;
@@ -55,8 +66,8 @@ export interface SortBy {
 interface BaseReaderSettings {
   fullscreen: boolean;
   sortBy: SortBy;
-  /** Only this translator's chapters, or everyone's when empty. */
-  translator: string;
+  /** Whose chapters the list keeps to and leaves out, for this title. */
+  translators: TranslatorFilter;
   /** Asks the device not to dim or lock its screen while the reader is open. */
   keepAwake: boolean;
 }

@@ -24,8 +24,8 @@ import { useReader } from '../../../hooks/use-reader';
 import { closeReader } from '../../../reader';
 import { ReaderType } from '../../../reader.enums';
 import ChapterList from '../../sidebar/chapter-list';
+import ListToolbar from '../../sidebar/list-toolbar';
 import { ReaderSettingsPanel } from '../../sidebar/settings/reader-settings';
-import SortOptions from '../../sidebar/sort-options';
 
 /** The frosted bars at the top and bottom. */
 const BAR =
@@ -97,7 +97,7 @@ const ReaderDrawer = ({
         </DrawerHeader>
         <div
           ref={listRef}
-          className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] [--chapter-list-bg:var(--popover)]"
         >
           {children}
         </div>
@@ -144,11 +144,11 @@ const ReaderMobileToolbar = () => {
 
   const previous = adjacentChapter(
     data,
-    settings.translator,
+    settings.translators,
     currentChapter,
     -1,
   );
-  const next = adjacentChapter(data, settings.translator, currentChapter, 1);
+  const next = adjacentChapter(data, settings.translators, currentChapter, 1);
 
   return (
     <div className="md:hidden">
@@ -209,7 +209,12 @@ const ReaderMobileToolbar = () => {
           </Button>
           <ReaderDrawer
             title="Розділи"
-            header={<SortOptions />}
+            // Lined up with the rows inside the list's group padding.
+            header={
+              <div className="px-2">
+                <ListToolbar />
+              </div>
+            }
             open={!!currentChapter && listOpenedOn === currentChapter.id}
             onOpenChange={(open) =>
               setListOpenedOn(open ? currentChapter?.id : undefined)

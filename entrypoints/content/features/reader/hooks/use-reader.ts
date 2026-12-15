@@ -5,17 +5,29 @@ import type { CarouselApi } from '@/components/ui/carousel';
 
 import { hikkaTracker } from '@/utils/hikka-tracker';
 
-import type { Chapter, ReaderContent, ReaderSettings } from '../reader.types';
+import type {
+  Chapter,
+  ReaderContent,
+  ReaderSettings,
+  TranslatorFilter,
+} from '../reader.types';
 
 import { queryClient } from '../../../core/query-client';
-import { adjacentChapter, allChapters } from '../chapters';
+import {
+  adjacentChapter,
+  allChapters,
+  NO_TRANSLATOR_FILTER,
+  translatorsOf,
+} from '../chapters';
 import { MangaReadingMode, ReaderType } from '../reader.enums';
 import {
   followPreferences,
   hasUnsavedPreferences,
   loadPreferences,
+  loadTranslatorFilter,
   SHARED_DEFAULTS,
   savePreferences,
+  saveTranslatorFilter,
   TYPE_DEFAULTS,
 } from '../reader.preferences';
 import useReadData from './use-read-data';
@@ -49,6 +61,8 @@ interface ReaderActions {
   nextChapter: () => void;
   prevChapter: () => void;
   setSettings: (settings: Partial<ReaderSettings>) => void;
+  /** Filters the title's chapters by translator, and keeps that for it. */
+  setTranslators: (filter: TranslatorFilter) => void;
   /** Picks how manga reads, over what its pages would pick. */
   pickReadingMode: (mode: MangaReadingMode) => void;
   /** Puts the settings menu's choices back as they first were. */
@@ -68,7 +82,7 @@ interface ReaderActions {
 const baseSettings = (): ReaderSettings =>
   ({
     fullscreen: false,
-    translator: '',
+    translators: NO_TRANSLATOR_FILTER,
     ...SHARED_DEFAULTS,
   }) as ReaderSettings;
 
@@ -137,7 +151,7 @@ export const useReader = create<ReaderState & ReaderActions>((set, get) => {
     ]);
     const chapter = adjacentChapter(
       data,
-      settings.translator,
+      settings.translators,
       currentChapter,
       offset,
     );
@@ -161,15 +175,26 @@ export const useReader = create<ReaderState & ReaderActions>((set, get) => {
 
     initialize: async (type, data, container) => {
       const current = ++opening;
-      const preferences = await loadPreferences(type);
+      const { slug } = usePageStore.getState();
+      const [preferences, saved] = await Promise.all([
+        loadPreferences(type),
+        slug ? loadTranslatorFilter(slug) : NO_TRANSLATOR_FILTER,
+      ]);
       if (current !== opening) return;
 
+      // Teams the source no longer lists would hide everything they include.
+      const present = new Set(translatorsOf(data).map(({ key }) => key));
+      const translators = {
+        include: saved.include.filter((key) => present.has(key)),
+        exclude: saved.exclude.filter((key) => present.has(key)),
+      };
       const chapters = allChapters(data);
       set((state) => ({
         settings: {
           ...state.settings,
           type,
           ...preferences,
+          translators,
         } as ReaderSettings,
         // Where the user's progress on hikka.io stops.
         currentChapter: chapters[hikkaTracker.progress] ?? chapters[0],
@@ -182,6 +207,13 @@ export const useReader = create<ReaderState & ReaderActions>((set, get) => {
     nextChapter: () => step(1),
     prevChapter: () => step(-1),
     setSettings,
+    setTranslators: (translators) => {
+      set((state) => ({
+        settings: { ...state.settings, translators },
+      }));
+      const { slug } = usePageStore.getState();
+      if (slug) void saveTranslatorFilter(slug, translators);
+    },
     pickReadingMode: (readingMode) => {
       set({ modePicked: true });
       setSettings({ readingMode });

@@ -1,9 +1,11 @@
 import { countMissing } from '@/components/missing-divider';
+import { plural } from '@/utils/plural';
 
 import type {
   Chapter,
   ReaderContent,
   ReaderSettings,
+  TranslatorFilter,
   Volume,
 } from './reader.types';
 
@@ -18,11 +20,29 @@ const translatorsOfChapter = (chapter: Chapter) =>
     .map((value) => value.trim())
     .filter(Boolean);
 
-const byTranslator = (translator: string) => (chapter: Chapter) =>
-  !translator || translatorsOfChapter(chapter).includes(translator);
+/** Sources spell the same team differently: "Павучі переклади", "Павучі Переклади". */
+export const translatorKey = (translator: string) =>
+  translator.toLocaleLowerCase('uk');
+
+export const NO_TRANSLATOR_FILTER: TranslatorFilter = {
+  include: [],
+  exclude: [],
+};
+
+export const isFiltered = ({ include, exclude }: TranslatorFilter) =>
+  include.length > 0 || exclude.length > 0;
+
+/** Whether `filter` keeps a chapter in the list and in reading order. */
+export const byTranslators =
+  ({ include, exclude }: TranslatorFilter) =>
+  (chapter: Chapter) => {
+    const keys = translatorsOfChapter(chapter).map(translatorKey);
+    if (keys.some((key) => exclude.includes(key))) return false;
+    return !include.length || keys.some((key) => include.includes(key));
+  };
 
 /** Upload dates read "dd.mm.yyyy". */
-const uploadTime = (chapter: Chapter) =>
+export const uploadTime = (chapter: Chapter) =>
   new Date(chapter.date_upload.split('.').reverse().join('-')).getTime();
 
 const direction = ({ order }: SortBy) =>
@@ -35,20 +55,49 @@ export const allChapters = (data: ReaderContent | undefined) =>
       ? data.chapters
       : data.volumes.flatMap((volume) => volume.chapters);
 
-/** Every translator of the content, alphabetically. */
-export const translatorsOf = (data: ReaderContent | undefined) =>
-  [...new Set(allChapters(data).flatMap(translatorsOfChapter))].sort((a, b) =>
-    a.localeCompare(b),
-  );
+/**
+ * Every translator of the content, alphabetically, with how many chapters
+ * they worked on. Spellings differing only in case count as one, named as
+ * most of their chapters name them.
+ */
+export const translatorsOf = (data: ReaderContent | undefined) => {
+  const byKey = new Map<string, Map<string, number>>();
+  for (const name of allChapters(data).flatMap(translatorsOfChapter)) {
+    const spellings =
+      byKey.get(translatorKey(name)) ?? new Map<string, number>();
+    spellings.set(name, (spellings.get(name) ?? 0) + 1);
+    byKey.set(translatorKey(name), spellings);
+  }
 
-/** The chapters `translator` worked on, sorted as the list shows them. */
+  return [...byKey.values()]
+    .map((spellings) => {
+      const [name] = [...spellings].reduce((best, spelling) =>
+        spelling[1] > best[1] ? spelling : best,
+      );
+      const count = [...spellings.values()].reduce((sum, n) => sum + n, 0);
+      return { key: translatorKey(name), name, count };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+};
+
+const CHAPTER_FORMS = { one: 'розділ', few: 'розділи', many: 'розділів' };
+
+/** "1 розділ", "3 розділи", "5 розділів". */
+export const chapterCount = (count: number) =>
+  `${count} ${plural(count, CHAPTER_FORMS)}`;
+
+/** How lists name a volume; 0 holds chapters the source put in none. */
+export const volumeLabel = (volume: number) =>
+  volume ? `Том ${volume}` : 'Без тому';
+
+/** The chapters `filter` keeps, sorted as the list shows them. */
 export const sortChapters = (
   chapters: Chapter[],
   sortBy: SortBy,
-  translator: string,
+  filter: TranslatorFilter,
 ) =>
   chapters
-    .filter(byTranslator(translator))
+    .filter(byTranslators(filter))
     .sort(
       (a, b) =>
         (sortBy.field === ReaderSortBy.DateUpload
@@ -60,12 +109,12 @@ export const sortChapters = (
 export const sortVolumes = (
   volumes: Volume[],
   sortBy: SortBy,
-  translator: string,
+  filter: TranslatorFilter,
 ) =>
   volumes
     .map((volume) => ({
       ...volume,
-      chapters: sortChapters(volume.chapters, sortBy, translator),
+      chapters: sortChapters(volume.chapters, sortBy, filter),
     }))
     .filter((volume) => volume.chapters.length > 0)
     .sort(
@@ -93,16 +142,23 @@ export const missingBelow = (sorted: Chapter[], sortBy: SortBy) => {
 };
 
 /**
- * The chapter `offset` away from `current` in reading order, which is the
- * sources' order (volume by volume) whatever the list is sorted by.
+ * The nearest chapter `filter` keeps, `offset` away from `current` in reading
+ * order, which is the sources' order (volume by volume) whatever the list is
+ * sorted by. Works from a chapter the filter leaves out too.
  */
 export const adjacentChapter = (
   data: ReaderContent | undefined,
-  translator: string,
+  filter: TranslatorFilter,
   current: Chapter | undefined,
   offset: 1 | -1,
 ) => {
-  const chapters = allChapters(data).filter(byTranslator(translator));
+  const chapters = allChapters(data);
+  const keep = byTranslators(filter);
   const index = chapters.findIndex((chapter) => chapter.id === current?.id);
-  return index === -1 ? undefined : chapters[index + offset];
+  if (index === -1) return undefined;
+
+  for (let i = index + offset; i >= 0 && i < chapters.length; i += offset) {
+    if (keep(chapters[i]!)) return chapters[i];
+  }
+  return undefined;
 };
