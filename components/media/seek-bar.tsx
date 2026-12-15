@@ -73,6 +73,7 @@ const useSliderTooltip = ({
   overlay: HTMLElement | null;
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -147,11 +148,16 @@ const useSliderTooltip = ({
       Math.min(container.right - COLLISION_PADDING - halfW, x),
     );
 
-    setTooltipStyle({ left: x, top: y });
+    const origin = wrapperRef.current?.getBoundingClientRect();
+    setTooltipStyle({
+      left: x - (origin?.left ?? 0),
+      top: y - (origin?.top ?? 0),
+    });
   }, [hoverX, hoverTime, overlay]);
 
   return {
     trackRef,
+    wrapperRef,
     tooltipRef,
     hoverTime,
     hoverX,
@@ -203,6 +209,7 @@ export const SeekBar = ({
 
   const {
     trackRef,
+    wrapperRef,
     tooltipRef,
     hoverTime,
     hoverX,
@@ -235,7 +242,7 @@ export const SeekBar = ({
     hoverTime !== null && !isNaN(hoverTime) && hoverX !== null && duration > 0;
 
   return (
-    <div className={cn('relative flex w-full', className)}>
+    <div ref={wrapperRef} className={cn('relative flex w-full', className)}>
       <SliderPrimitive.Root
         ref={trackRef}
         className={cn(
@@ -283,7 +290,7 @@ export const SeekBar = ({
       {showTooltip && (
         <div
           ref={tooltipRef}
-          className="bg-tooltip text-tooltip-foreground pointer-events-none fixed z-50 -translate-x-1/2 rounded-md px-3 py-1.5 text-xs font-medium tabular-nums shadow-md"
+          className="bg-tooltip text-tooltip-foreground pointer-events-none absolute z-50 -translate-x-1/2 rounded-md px-3 py-1.5 text-xs font-medium tabular-nums shadow-md"
           style={tooltipStyle}
         >
           {formatTime(hoverTime)}
