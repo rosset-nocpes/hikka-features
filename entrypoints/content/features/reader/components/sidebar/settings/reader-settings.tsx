@@ -2,8 +2,8 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area';
 import { useShallow } from 'zustand/react/shallow';
+import MaterialSymbolsPageInfoOutlineRounded from '~icons/material-symbols/page-info-outline-rounded';
 import MaterialSymbolsRestartAltRounded from '~icons/material-symbols/restart-alt-rounded';
-import MaterialSymbolsTuneRounded from '~icons/material-symbols/tune-rounded';
 
 import { useIsMobile } from '@/components/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
@@ -424,7 +424,7 @@ const ReaderSettings = () => {
               aria-label={detail ? `Налаштування: ${detail}` : undefined}
               className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground h-9 gap-2.5 px-2.5 font-medium"
             >
-              <MaterialSymbolsTuneRounded className="text-muted-foreground size-4.5!" />
+              <MaterialSymbolsPageInfoOutlineRounded className="text-muted-foreground size-4.5!" />
               <span className="shrink-0">Налаштування</span>
               {detail && (
                 <span className="text-muted-foreground ml-auto min-w-0 truncate text-xs font-normal">

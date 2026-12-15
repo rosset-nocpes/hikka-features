@@ -4,7 +4,7 @@ import MaterialSymbolsChevronLeftRounded from '~icons/material-symbols/chevron-l
 import MaterialSymbolsChevronRightRounded from '~icons/material-symbols/chevron-right-rounded';
 import MaterialSymbolsCloseRounded from '~icons/material-symbols/close-rounded';
 import MaterialSymbolsExpandLessRounded from '~icons/material-symbols/expand-less-rounded';
-import MaterialSymbolsTuneRounded from '~icons/material-symbols/tune-rounded';
+import MaterialSymbolsPageInfoOutlineRounded from '~icons/material-symbols/page-info-outline-rounded';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -182,7 +182,7 @@ const ReaderMobileToolbar = () => {
             fit
             trigger={
               <Button variant="ghost" size="icon-md" aria-label="Налаштування">
-                <MaterialSymbolsTuneRounded className="size-5" />
+                <MaterialSymbolsPageInfoOutlineRounded className="size-5" />
               </Button>
             }
           >

@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import MaterialSymbolsCloseRounded from '~icons/material-symbols/close-rounded';
 import MaterialSymbolsFullscreenExitRounded from '~icons/material-symbols/fullscreen-exit-rounded';
 import MaterialSymbolsFullscreenRounded from '~icons/material-symbols/fullscreen-rounded';
-import MaterialSymbolsTuneRounded from '~icons/material-symbols/tune-rounded';
+import MaterialSymbolsPageInfoOutlineRounded from '~icons/material-symbols/page-info-outline-rounded';
 
 import { Button } from '@/components/ui/button';
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
@@ -99,7 +99,7 @@ const ReaderNavbar = () => {
                   className="bg-sidebar data-popup-open:bg-accent"
                   aria-label="Налаштування"
                 >
-                  <MaterialSymbolsTuneRounded />
+                  <MaterialSymbolsPageInfoOutlineRounded />
                 </Button>
               </Hint>
             }
