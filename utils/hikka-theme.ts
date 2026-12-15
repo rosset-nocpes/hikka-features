@@ -125,8 +125,11 @@ class HikkaTheme {
 
       extract(':root');
       extract(':root:root');
-      extract('.dark');
-      if (isDark) extract('.dark.dark');
+      // Like the page, dark rules only in dark mode.
+      if (isDark) {
+        extract('.dark');
+        extract('.dark.dark');
+      }
 
       // The site derives its accent from the user's brand colour; so does the
       // extension's primary, at the lightness the site gives accent text.

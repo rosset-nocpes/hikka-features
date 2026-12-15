@@ -8,7 +8,7 @@ export const hikkaTracker = {
   get progress(): number {
     const value = document.querySelector(`${TRACKER} span span`)?.firstChild
       ?.nodeValue;
-    return value ? parseInt(value, 10) : 0;
+    return (value && parseInt(value, 10)) || 0;
   },
 
   /** Marks one more as watched or read, as the tracker's "+1" does. */

@@ -341,15 +341,25 @@ export const usePlayer = create<PlayerState & PlayerActions>((set, get) => {
     toggleFullscreen: () => {
       if (get().fullscreen) {
         set({ fullscreen: false });
-        document.exitFullscreen();
         document.removeEventListener(
           'fullscreenchange',
           handleFullscreenChange,
         );
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(console.error);
+        }
       } else {
         set({ fullscreen: true, miniPlayer: false });
-        document.documentElement.requestFullscreen();
         document.addEventListener('fullscreenchange', handleFullscreenChange);
+        // Refused, e.g. without a user gesture: the player stays as it was.
+        document.documentElement.requestFullscreen().catch((error) => {
+          console.error(error);
+          document.removeEventListener(
+            'fullscreenchange',
+            handleFullscreenChange,
+          );
+          set({ fullscreen: false });
+        });
       }
     },
     toggleTheatreMode: () =>

@@ -45,6 +45,8 @@ export const byTranslators =
 export const uploadTime = (chapter: Chapter) =>
   new Date(chapter.date_upload.split('.').reverse().join('-')).getTime();
 
+const sortTime = (chapter: Chapter) => uploadTime(chapter) || 0;
+
 const direction = ({ order }: SortBy) =>
   order === ReaderOrderBy.Ascending ? 1 : -1;
 
@@ -101,7 +103,7 @@ export const sortChapters = (
     .sort(
       (a, b) =>
         (sortBy.field === ReaderSortBy.DateUpload
-          ? uploadTime(a) - uploadTime(b)
+          ? sortTime(a) - sortTime(b)
           : a.chapter - b.chapter) * direction(sortBy),
     );
 
@@ -120,7 +122,7 @@ export const sortVolumes = (
     .sort(
       (a, b) =>
         (sortBy.field === ReaderSortBy.DateUpload
-          ? uploadTime(a.chapters[0]!) - uploadTime(b.chapters[0]!)
+          ? sortTime(a.chapters[0]!) - sortTime(b.chapters[0]!)
           : a.number - b.number) * direction(sortBy),
     );
 

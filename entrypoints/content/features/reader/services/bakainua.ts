@@ -204,13 +204,10 @@ class BIUScraper extends BaseScraper {
         ...row.querySelectorAll('a[href^="/scanlators"]'),
       ].map((element) => element.textContent?.trim() ?? '');
 
-      const translatorKey = translator.map((t) => t.toLowerCase()).join('_');
-      const id = volumeNumber
-        ? `vol${volumeNumber}-ch${chNum}-${translatorKey}`
-        : `ch${chNum}-${translatorKey}`;
+      const url = this.resolveUrl(href);
 
       return {
-        id,
+        id: url,
         volume: volumeNumber,
         chapter: chNum,
         title:
@@ -223,7 +220,7 @@ class BIUScraper extends BaseScraper {
           row
             .querySelector('p')
             ?.textContent?.match(/\d{2}\.\d{2}\.\d{4}/)?.[0] || '',
-        url: this.resolveUrl(href),
+        url,
       };
     });
   }

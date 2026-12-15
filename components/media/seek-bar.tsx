@@ -1,5 +1,11 @@
 import { Slider as SliderPrimitive } from '@base-ui/react/slider';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { formatTime } from '@/utils/time';
 
@@ -123,9 +129,10 @@ const useSliderTooltip = ({
     };
   }, [isSeeking, updateFromClientX]);
 
-  // Collision-aware positioning
-  useEffect(() => {
-    if (!tooltipRef.current || hoverX === null || hoverTime === null) return;
+  useLayoutEffect(() => {
+    const track = trackRef.current?.getBoundingClientRect();
+    if (!tooltipRef.current || !track || hoverX === null || hoverTime === null)
+      return;
 
     const { width: tw, height: th } =
       tooltipRef.current.getBoundingClientRect();
@@ -136,11 +143,10 @@ const useSliderTooltip = ({
       bottom: window.innerHeight - COLLISION_PADDING,
     };
 
-    const trackTop = trackRef.current?.getBoundingClientRect().top ?? hoverX;
     let x = hoverX;
-    let y = trackTop - 32;
+    let y = track.top - 32;
 
-    if (y - th / 2 < container.top + COLLISION_PADDING) y = trackTop + 16;
+    if (y - th / 2 < container.top + COLLISION_PADDING) y = track.top + 16;
 
     const halfW = tw / 2;
     x = Math.max(
