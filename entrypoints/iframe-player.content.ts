@@ -72,7 +72,7 @@ const findPlayer = async (ctx: {
       resolve(player);
     };
 
-    observer.observe(document.documentElement, {
+    observer.observe(document, {
       attributes: true,
       attributeFilter: ['class'],
       childList: true,
