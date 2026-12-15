@@ -4,7 +4,7 @@ import MaterialSymbolsArrowBackRounded from '~icons/material-symbols/arrow-back-
 import MaterialSymbolsChevronRightRounded from '~icons/material-symbols/chevron-right-rounded';
 import MaterialSymbolsCloudOutlineRounded from '~icons/material-symbols/cloud-outline-rounded';
 import MaterialSymbolsHighQualityOutlineRounded from '~icons/material-symbols/high-quality-outline-rounded';
-import MaterialSymbolsSettingsOutlineRounded from '~icons/material-symbols/settings-outline-rounded';
+import MaterialSymbolsPageInfoOutlineRounded from '~icons/material-symbols/page-info-outline-rounded';
 import MaterialSymbolsSpeedOutlineRounded from '~icons/material-symbols/speed-outline-rounded';
 import MaterialSymbolsSubtitlesOutlineRounded from '~icons/material-symbols/subtitles-outline-rounded';
 
@@ -224,12 +224,7 @@ const Settings: FC<Props> = ({ anchor }) => {
         <DropdownMenuTrigger
           render={
             <Button variant="ghost" size="icon-sm">
-              <MaterialSymbolsSettingsOutlineRounded
-                className={cn(
-                  'size-5 transition-transform duration-200',
-                  open && 'motion-safe:rotate-45',
-                )}
-              />
+              <MaterialSymbolsPageInfoOutlineRounded />
             </Button>
           }
         />
