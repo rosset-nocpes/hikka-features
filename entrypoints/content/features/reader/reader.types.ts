@@ -21,6 +21,7 @@ export interface Chapter {
 
 /** What a source searches by: the title's hikka.io record. */
 export interface TitleInfo {
+  slug?: string | null;
   title_ua?: string | null;
   title_en?: string | null;
   title_original?: string | null;

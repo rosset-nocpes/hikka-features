@@ -17,19 +17,16 @@ const normalizeTitle = (title: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
-/**
- * How well a search result's titles match the title's: the best share of
- * words two titles have in common, also trying the parts of "A — B" titles.
- */
 const titleScore = (candidates: string[], titles: string[]) => {
   const candidateVariants = candidates.flatMap((candidate) => [
     candidate,
-    ...candidate.split(/\s+(?:[-–—―:|/])\s+/),
+    ...candidate.split(/\s+(?:[-–—―:|/])\s+|,\s+/),
   ]);
   let bestScore = 0;
 
   for (const candidate of candidateVariants) {
     const candidateWords = new Set(normalizeTitle(candidate).split(' '));
+    if (!normalizeTitle(candidate)) continue;
 
     for (const title of titles) {
       const titleWords = new Set(normalizeTitle(title).split(' '));
@@ -45,12 +42,59 @@ const titleScore = (candidates: string[], titles: string[]) => {
   return bestScore;
 };
 
+const MIN_TITLE_SCORE = 0.5;
+
+interface BakaFiction {
+  slug: string;
+  title: string;
+  alternative_title?: string | null;
+  english_title?: string | null;
+  hikka_slug?: string | null;
+  reference: string;
+}
+
+const fictionSlug = (url: string) => {
+  try {
+    const { hostname, pathname } = new URL(url);
+    if (hostname.replace(/^www\./, '') !== new URL(BAKA_IN_UA_URL).hostname) {
+      return undefined;
+    }
+    return pathname.match(/^\/fictions\/([^/]+)\/?$/)?.[1];
+  } catch {
+    return undefined;
+  }
+};
+
 class BIUScraper extends BaseScraper {
+  private catalog?: Promise<BakaFiction[]>;
+
   constructor() {
     super('BIUScraper', BAKA_IN_UA_URL);
   }
 
+  private fictions() {
+    this.catalog ??= this.request('api/v1/fictions')
+      .then((body) => JSON.parse(body) as BakaFiction[])
+      .catch((error) => {
+        this.catalog = undefined;
+        throw error;
+      });
+    return this.catalog;
+  }
+
   async search(data: TitleInfo) {
+    const fictions = await this.fictions();
+
+    const linked =
+      data.slug && fictions.find((fiction) => fiction.hikka_slug === data.slug);
+    if (linked) return this.resolveUrl(linked.reference);
+
+    for (const { url } of data.external ?? []) {
+      const slug = fictionSlug(url);
+      const fiction = slug && fictions.find((f) => f.slug === slug);
+      if (fiction) return this.resolveUrl(fiction.reference);
+    }
+
     const titles = [
       ...new Set(
         [data.title_ua, data.title_en, data.title_original]
@@ -58,40 +102,21 @@ class BIUScraper extends BaseScraper {
           .filter((t): t is string => Boolean(t)),
       ),
     ];
-    let bestMatch: { href: string; score: number } | undefined;
+    let bestMatch: { fiction: BakaFiction; score: number } | undefined;
 
-    for (const title of titles) {
-      try {
-        const page = await this.load(
-          `search?filter=fiction&search[]=${encodeURIComponent(title)}`,
-        );
+    for (const fiction of fictions) {
+      const names = [
+        fiction.title,
+        fiction.alternative_title,
+        fiction.english_title,
+      ].filter((name): name is string => Boolean(name?.trim()));
+      const score = titleScore(names, titles);
 
-        for (const link of page.querySelectorAll(
-          '#fictions-section .group a.block',
-        )) {
-          const href = link.getAttribute('href');
-          const candidateTitles = [
-            ...(link.parentElement?.querySelectorAll('h3, p') ?? []),
-          ]
-            .map((element) => element.textContent?.trim() ?? '')
-            .filter(Boolean);
-          const score = titleScore(candidateTitles, titles);
-
-          if (href && score > (bestMatch?.score ?? 0)) {
-            bestMatch = { href, score };
-          }
-        }
-
-        if (bestMatch?.score === 1) {
-          return this.resolveUrl(bestMatch.href);
-        }
-      } catch (e) {
-        console.error(`Failed to search for ${title}`, e);
-      }
+      if (score > (bestMatch?.score ?? 0)) bestMatch = { fiction, score };
     }
 
-    if (bestMatch) {
-      return this.resolveUrl(bestMatch.href);
+    if (bestMatch && bestMatch.score >= MIN_TITLE_SCORE) {
+      return this.resolveUrl(bestMatch.fiction.reference);
     }
 
     throw new Error('No results found');
@@ -211,7 +236,7 @@ class BIUScraper extends BaseScraper {
     sectionUrl.searchParams.set('limit', 'all');
 
     const section = await this.load(sectionUrl.toString());
-    return this.parseChaptersFromElements(section.body, volumeNumber);
+    return this.parseChaptersFromElements(section, volumeNumber);
   }
 }
 
