@@ -81,7 +81,7 @@ const VolumesView = () => {
   const progress = hikkaTracker.progress;
 
   return (
-    <SidebarGroup>
+    <SidebarGroup data-sticky-headings>
       <SidebarMenu>
         {sortedVolumes.map((volume) => {
           const isRead = (chapter: Chapter) =>
@@ -108,10 +108,14 @@ const VolumesView = () => {
                 render={
                   <SidebarMenuButton
                     className={cn(
-                      'sticky top-0 z-10 h-9 bg-(--chapter-list-bg,var(--sidebar-background)) font-medium',
+                      '[container-type:scroll-state] sticky top-0 z-10 h-9 overflow-visible bg-(--chapter-list-bg,var(--sidebar-background)) font-medium',
                       read === total && 'text-muted-foreground',
                     )}
                   >
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 top-full h-6 bg-linear-to-b from-(--chapter-list-bg,var(--sidebar-background)) to-transparent opacity-0 transition-opacity [@container_scroll-state(stuck:top)]:opacity-100"
+                    />
                     <MaterialSymbolsChevronRightRounded className="text-muted-foreground transition-transform duration-200 group-data-open/collapsible:rotate-90" />
                     <span className="min-w-0 flex-1 truncate">
                       {volumeLabel(volume.number)}

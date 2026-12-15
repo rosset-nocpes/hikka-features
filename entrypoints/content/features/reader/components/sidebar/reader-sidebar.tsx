@@ -39,7 +39,11 @@ const ReaderSidebar = () => {
       </SidebarHeader>
       <SidebarSeparator className="mx-0" />
       <SidebarContent>
-        <ScrollArea className="h-full" scrollFade>
+        {/* Sticky volume headings draw their own fade below them. */}
+        <ScrollArea
+          className="h-full has-data-sticky-headings:[--fade-size-top:0px]"
+          scrollFade
+        >
           <ChapterList />
         </ScrollArea>
       </SidebarContent>
