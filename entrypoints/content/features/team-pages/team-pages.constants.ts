@@ -22,6 +22,9 @@ export const RELEASE_DAYS_PEAK_SHARE = 1.4;
 /** How long a jump to a section scrolls for. */
 export const CONTENTS_JUMP_MS = 500;
 
+/** How long it then holds the section in place, as the rows there measure. */
+export const CONTENTS_SETTLE_MS = 300;
+
 // A team's page
 
 /** Releases still coming out, if the team posted one this long ago. */

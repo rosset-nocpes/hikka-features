@@ -1,3 +1,4 @@
+import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area';
 import {
   createContext,
   type FC,
@@ -16,9 +17,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 import { ContainerContext } from './parts';
-import { CONTENTS_JUMP_MS } from './team-pages.constants';
+import { CONTENTS_JUMP_MS, CONTENTS_SETTLE_MS } from './team-pages.constants';
 
 /** A part of the page listed in its contents. */
 export interface ContentsEntry {
@@ -33,13 +35,10 @@ const easeInOut = (t: number) =>
 /** The sections on the page, by id, for the contents to follow. */
 const SectionsContext = createContext<Map<string, HTMLElement>>(new Map());
 
-/**
- * The section the reader is in: the last whose heading has reached the line
- * a jump to it lands on. A clicked one stays chosen through its jump, even
- * when the page can't scroll it that far.
- */
-function useActiveSection(entries: ContentsEntry[]) {
-  const sections = use(SectionsContext);
+function useActiveSection(
+  entries: ContentsEntry[],
+  sections: Map<string, HTMLElement>,
+) {
   const pinned = useRef<string | null>(null);
   const [active, setActive] = useState<string | undefined>(entries[0]?.id);
 
@@ -80,9 +79,6 @@ function useActiveSection(entries: ContentsEntry[]) {
     };
   }, [entries, sections]);
 
-  // A jump animates the scroll itself, aiming at the heading's place each
-  // frame: virtual grids correct the scroll as they measure the rows it
-  // passes, which would stop a browser smooth scroll short.
   const jumpFrame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(jumpFrame.current), []);
 
@@ -116,7 +112,9 @@ function useActiveSection(entries: ContentsEntry[]) {
           : Math.min((now - started) / CONTENTS_JUMP_MS, 1);
         const top = from + (target() - from) * easeInOut(progress);
         window.scrollTo({ top, behavior: 'instant' });
-        if (progress < 1) jumpFrame.current = requestAnimationFrame(step);
+        if (now - started < CONTENTS_JUMP_MS + CONTENTS_SETTLE_MS) {
+          jumpFrame.current = requestAnimationFrame(step);
+        }
       };
       jumpFrame.current = requestAnimationFrame(step);
     },
@@ -126,48 +124,20 @@ function useActiveSection(entries: ContentsEntry[]) {
   return { active, jump };
 }
 
-/** How far a cut-off list fades into its edge. */
-const FADE_PX = 24;
+const FADE_PX = 64;
 
 /**
- * A scrolled list that fades out at the edges it is cut at, and scrolls
- * itself to keep the `active` entry (`aria-current`) in view as the page
- * moves on.
+ * Scrolls the list to keep the `active` entry (`aria-current`) in view as the
+ * page moves on.
  */
-function useScrollList(active: string | undefined, entries: ContentsEntry[]) {
-  const ref = useRef<HTMLUListElement>(null);
-  const [edges, setEdges] = useState({ top: false, bottom: false });
-
-  useEffect(() => {
-    const list = ref.current;
-    if (!list) return;
-    const update = () => {
-      const top = list.scrollTop > 1;
-      const bottom = list.scrollTop + list.clientHeight < list.scrollHeight - 1;
-      setEdges((current) =>
-        current.top === top && current.bottom === bottom
-          ? current
-          : { top, bottom },
-      );
-    };
-    update();
-    list.addEventListener('scroll', update, { passive: true });
-    const observer = new ResizeObserver(update);
-    observer.observe(list);
-    return () => {
-      list.removeEventListener('scroll', update);
-      observer.disconnect();
-    };
-  }, [entries]);
+function useFollowActive(active: string | undefined) {
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const list = ref.current;
     const item = list?.querySelector<HTMLElement>('[aria-current]');
     if (!list || !item) return;
-    const top =
-      item.getBoundingClientRect().top -
-      list.getBoundingClientRect().top +
-      list.scrollTop;
+    const top = item.offsetTop;
     const bottom = top + item.offsetHeight;
     if (top - FADE_PX < list.scrollTop) {
       list.scrollTo({ top: top - FADE_PX });
@@ -176,21 +146,23 @@ function useScrollList(active: string | undefined, entries: ContentsEntry[]) {
     }
   }, [active]);
 
-  const edge = (cut: boolean) => (cut ? 'transparent' : 'black');
-  const style = {
-    maskImage: `linear-gradient(to bottom, ${edge(edges.top)}, black ${FADE_PX}px, black calc(100% - ${FADE_PX}px), ${edge(edges.bottom)})`,
-  };
-  return { ref, style };
+  return ref;
+}
+
+interface ContentsProps {
+  entries: ContentsEntry[];
+  active: string | undefined;
+  onJump: (id: string) => void;
 }
 
 /** "Зміст": the page's sections, as on hikka.io's collections. */
-const Contents: FC<{
-  entries: ContentsEntry[];
-  onJump?: () => void;
-  className?: string;
-}> = ({ entries, onJump, className }) => {
-  const { active, jump } = useActiveSection(entries);
-  const list = useScrollList(active, entries);
+const Contents: FC<ContentsProps & { className?: string }> = ({
+  entries,
+  active,
+  onJump,
+  className,
+}) => {
+  const list = useFollowActive(active);
   return (
     <nav
       aria-label="Зміст"
@@ -200,44 +172,46 @@ const Contents: FC<{
       )}
     >
       <h2 className="text-base font-bold">Зміст</h2>
-      <ul
-        ref={list.ref}
-        style={list.style}
-        className="no-scrollbar -m-4 flex flex-col gap-2.5 overflow-y-auto p-4 text-sm"
+      <ScrollArea
+        ref={list}
+        scrollFade
+        className="-m-4 flex min-h-0 flex-col [--fade-ramp:4] [--fade-size:4rem] *:data-[slot=scroll-area-scrollbar]:hidden"
       >
-        {entries.map(({ id, title, count }) => (
-          <li key={id}>
-            <button
-              type="button"
-              aria-current={active === id ? 'location' : undefined}
-              onClick={() => {
-                jump(id);
-                onJump?.();
-              }}
-              className={cn(
-                'flex w-full cursor-pointer items-baseline gap-2 text-left underline-offset-4 hover:underline',
-                active === id
-                  ? 'text-foreground font-medium'
-                  : 'text-muted-foreground',
-              )}
-            >
-              <span className="line-clamp-2 flex-1">{title}</span>
-              {count !== undefined && (
-                <span className="text-muted-foreground text-xs font-normal tabular-nums">
-                  {count}
-                </span>
-              )}
-            </button>
-          </li>
-        ))}
-      </ul>
+        <ScrollAreaPrimitive.Content style={{ minWidth: 0 }}>
+          <ul className="flex flex-col gap-2.5 p-4 text-sm">
+            {entries.map(({ id, title, count }) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  aria-current={active === id ? 'location' : undefined}
+                  onClick={() => onJump(id)}
+                  className={cn(
+                    'flex w-full cursor-pointer items-baseline gap-2 text-left underline-offset-4 hover:underline',
+                    active === id
+                      ? 'text-foreground font-medium'
+                      : 'text-muted-foreground',
+                  )}
+                >
+                  <span className="line-clamp-2 flex-1">{title}</span>
+                  {count !== undefined && (
+                    <span className="text-muted-foreground text-xs font-normal tabular-nums">
+                      {count}
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </ScrollAreaPrimitive.Content>
+      </ScrollArea>
     </nav>
   );
 };
 
 /** The contents in a popover from the floating bar, below `lg`. */
-const ContentsPopover: FC<{ entries: ContentsEntry[] }> = ({ entries }) => {
+const ContentsPopover: FC<ContentsProps> = ({ entries, active, onJump }) => {
   const container = use(ContainerContext);
+  const content = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -254,14 +228,22 @@ const ContentsPopover: FC<{ entries: ContentsEntry[] }> = ({ entries }) => {
         <MaterialSymbolsToc />
       </PopoverTrigger>
       <PopoverContent
+        ref={content}
         container={container}
+        initialFocus={() =>
+          content.current?.querySelector<HTMLElement>('[aria-current]') ?? true
+        }
         side="top"
         align="end"
         className="w-64 gap-0 p-0 text-base"
       >
         <Contents
           entries={entries}
-          onJump={() => setOpen(false)}
+          active={active}
+          onJump={(id) => {
+            onJump(id);
+            setOpen(false);
+          }}
           className="max-h-96 border-none bg-transparent shadow-none"
         />
       </PopoverContent>
@@ -280,6 +262,7 @@ export const ContentsLayout: FC<{
   children: ReactNode;
 }> = ({ entries, bar, children }) => {
   const [sections] = useState(() => new Map<string, HTMLElement>());
+  const { active, jump } = useActiveSection(entries, sections);
   const hasBar = !!bar || entries.length > 0;
 
   return (
@@ -295,6 +278,8 @@ export const ContentsLayout: FC<{
             <div className="sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col">
               <Contents
                 entries={entries}
+                active={active}
+                onJump={jump}
                 className="max-h-[70vh] opacity-60 transition-opacity hover:opacity-100"
               />
             </div>
@@ -313,7 +298,13 @@ export const ContentsLayout: FC<{
             {bar && entries.length > 0 && (
               <div className="bg-border h-6 w-px lg:hidden" />
             )}
-            {entries.length > 0 && <ContentsPopover entries={entries} />}
+            {entries.length > 0 && (
+              <ContentsPopover
+                entries={entries}
+                active={active}
+                onJump={jump}
+              />
+            )}
           </div>
         </div>
       )}

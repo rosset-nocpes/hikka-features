@@ -32,7 +32,7 @@ const ScrollArea = forwardRef<
           className={cn(
             'size-full max-h-[inherit] rounded-[inherit] transition-[color,box-shadow] outline-none',
             scrollFade &&
-              'mask-t-from-[calc(100%-min(var(--fade-size-top,var(--fade-size)),var(--scroll-area-overflow-y-start)))] mask-r-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-end)))] mask-b-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-y-end)))] mask-l-from-[calc(100%-min(var(--fade-size),var(--scroll-area-overflow-x-start)))] [--fade-size:1.5rem]',
+              'mask-t-from-[calc(100%-min(var(--fade-size-top,var(--fade-size,1.5rem)),var(--scroll-area-overflow-y-start)*var(--fade-ramp,1)))] mask-r-from-[calc(100%-min(var(--fade-size,1.5rem),var(--scroll-area-overflow-x-end)*var(--fade-ramp,1)))] mask-b-from-[calc(100%-min(var(--fade-size,1.5rem),var(--scroll-area-overflow-y-end)*var(--fade-ramp,1)))] mask-l-from-[calc(100%-min(var(--fade-size,1.5rem),var(--scroll-area-overflow-x-start)*var(--fade-ramp,1)))]',
             scrollbarGutter &&
               'data-has-overflow-x:pb-2.5 data-has-overflow-y:pe-2.5',
           )}
