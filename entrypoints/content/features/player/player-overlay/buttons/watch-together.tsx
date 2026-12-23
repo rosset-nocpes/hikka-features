@@ -1,5 +1,11 @@
+import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area';
 import { AnimatePresence, motion } from 'motion/react';
-import { type FC, type RefObject, useState } from 'react';
+import {
+  type FC,
+  type PropsWithChildren,
+  type RefObject,
+  useState,
+} from 'react';
 import MaterialSymbolsArrowBackRounded from '~icons/material-symbols/arrow-back-rounded';
 import MaterialSymbolsCheckRounded from '~icons/material-symbols/check-rounded';
 import MaterialSymbolsChevronRightRounded from '~icons/material-symbols/chevron-right-rounded';
@@ -25,6 +31,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { useCopy } from '@/hooks/use-copy';
@@ -153,6 +160,23 @@ const RoomAvatars = ({
   );
 };
 
+const MenuList: FC<PropsWithChildren<{ className: string }>> = ({
+  className,
+  children,
+}) => (
+  <ScrollArea
+    className={cn(
+      '*:data-[slot=scroll-area-viewport]:overscroll-contain',
+      className,
+    )}
+    scrollFade
+  >
+    <ScrollAreaPrimitive.Content style={{ minWidth: 0 }}>
+      {children}
+    </ScrollAreaPrimitive.Content>
+  </ScrollArea>
+);
+
 /** An invite or a friend's open room, as a row that joins it. */
 const ListingItem = ({
   listing,
@@ -217,14 +241,14 @@ const StartMenu = () => {
         <>
           <MenuSeparator />
           <MenuLabel>Друзі дивляться</MenuLabel>
-          <div className="flex max-h-48 flex-col overflow-y-auto overscroll-contain">
+          <MenuList className="max-h-48">
             {inbox?.invites.map((invite) => (
               <ListingItem key={invite.code} listing={invite} invited />
             ))}
             {inbox?.rooms.map((room) => (
               <ListingItem key={room.code} listing={room} />
             ))}
-          </div>
+          </MenuList>
         </>
       )}
     </>
@@ -297,7 +321,7 @@ const FriendsPage = ({
 
   return (
     <>
-      <div className="flex max-h-60 flex-col overflow-y-auto overscroll-contain">
+      <MenuList className="max-h-60">
         {friends === undefined ? (
           <div className="text-muted-foreground flex items-center gap-2 px-2 py-1.5 text-sm">
             <Spinner />
@@ -310,7 +334,7 @@ const FriendsPage = ({
         ) : (
           friends.map((friend) => <FriendRow key={friend.id} friend={friend} />)
         )}
-      </div>
+      </MenuList>
       <MenuSeparator />
       <MenuItem className="text-muted-foreground font-medium" onClick={onBack}>
         <MaterialSymbolsArrowBackRounded />
@@ -358,26 +382,30 @@ const RoomMenu = ({
         <span className="truncate">Спільний перегляд</span>
         <span className="ml-auto tracking-wide tabular-nums">{room.code}</span>
       </MenuLabel>
-      <ul className="flex max-h-48 flex-col overflow-y-auto overscroll-contain">
-        {room.members.map((member) => (
-          <li
-            key={member.id}
-            className="flex items-center gap-2 px-2 py-1.5 text-sm"
-          >
-            <MemberAvatar member={member} />
-            <span className="truncate">{memberName(member)}</span>
-            {member.id === room.ownerId && (
-              <MaterialSymbolsCrownOutlineRounded
-                aria-label="Власник кімнати"
-                className="text-muted-foreground size-3.5 shrink-0"
-              />
-            )}
-            {member.self && (
-              <span className="text-muted-foreground ml-auto text-xs">ви</span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <MenuList className="max-h-48">
+        <ul>
+          {room.members.map((member) => (
+            <li
+              key={member.id}
+              className="flex items-center gap-2 px-2 py-1.5 text-sm"
+            >
+              <MemberAvatar member={member} />
+              <span className="truncate">{memberName(member)}</span>
+              {member.id === room.ownerId && (
+                <MaterialSymbolsCrownOutlineRounded
+                  aria-label="Власник кімнати"
+                  className="text-muted-foreground size-3.5 shrink-0"
+                />
+              )}
+              {member.self && (
+                <span className="text-muted-foreground ml-auto text-xs">
+                  ви
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </MenuList>
       {error && <MenuError>{error}</MenuError>}
       <MenuSeparator />
       <label
