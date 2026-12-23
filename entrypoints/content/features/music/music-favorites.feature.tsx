@@ -14,6 +14,7 @@ import { Poster } from '@/components/hikka/poster';
 import EmptyState from '@/components/ui/empty-state';
 import { Hint } from '@/components/ui/tooltip';
 import { fetchHikka } from '@/hooks/use-hikka';
+import useLocationPath from '@/hooks/use-location-path';
 import { onHikkaLinkClick } from '@/utils/hikka-router';
 import { hikkaViewerQuery } from '@/utils/hikka-viewer';
 import { plural } from '@/utils/plural';
@@ -55,9 +56,16 @@ const CHIP_IDLE =
 
 /*
  * While the music shows: hikka.io's own cards, empty state and "more"
- * button go, and its selected chip looks like the others.
+ * button go, and its selected chip looks like the others. Otherwise the
+ * music's own section goes: even empty, it would add a gap to the block.
+ * So does the standalone block once hikka.io shows its own beside it, for
+ * the next user.
  */
 const STYLE = `
+#user-favorites:not([${SHOWING_MUSIC}]) > ${TAG},
+:has(> #user-favorites) > ${TAG} {
+  display: none !important;
+}
 #user-favorites[${SHOWING_MUSIC}] > div:has([role="tablist"]) ~ :not(${TAG}) {
   display: none !important;
 }
@@ -75,8 +83,8 @@ const STYLE = `
  */
 const useMusicTab = create<{ username?: string }>(() => ({}));
 
-const profileUsername = () => {
-  const match = /^\/u\/([^/]+)/.exec(location.pathname);
+const usernameOf = (path: string) => {
+  const match = /^\/u\/([^/]+)/.exec(path);
   if (!match) return undefined;
   try {
     return decodeURIComponent(match[1]!);
@@ -117,7 +125,7 @@ const findEmptySlot = () => {
 
 /** The profile's user, and whether it's the one viewing it. */
 function useProfileMusic() {
-  const username = profileUsername();
+  const username = usernameOf(useLocationPath());
   const { data: user } = useQuery({
     queryKey: ['hikka-user', username],
     queryFn: () =>
@@ -165,8 +173,6 @@ export default class MusicFavoritesFeature extends AnchoredUisFeature {
       position: 'inline',
       anchor: findTabs,
       append: 'after',
-      // No box of its own: empty, it adds no gap to the block's column.
-      hostCss: 'display: contents;',
       render: (container) => <MusicSection container={container} />,
     });
     const standalone = await this.createUi({
@@ -229,6 +235,7 @@ const MusicChip: FC<{ tabList: HTMLElement }> = ({ tabList }) => {
       aria-label={`Музика: ${songs.length}`}
       tabIndex={active ? 0 : -1}
       className={`${CHIP} ${active ? CHIP_ACTIVE : CHIP_IDLE}`}
+      style={{ order: 1 }}
       onClick={() => useMusicTab.setState({ username })}
     >
       <MusicIcon className="size-4 shrink-0" />
