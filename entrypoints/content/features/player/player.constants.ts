@@ -56,6 +56,27 @@ export const AVATAR_OVERLAP = 6;
 /** Share of an episode after which it counts as watched on hikka.io. */
 export const WATCHED_SHARE = 0.88;
 
+/** Share of it that must have played by then, rather than been skipped. */
+export const PLAYED_SHARE = 0.1;
+
+/**
+ * Seconds between two of the player's time reports past which it was a seek.
+ * They come every second at worst (in a background tab), at up to 2x speed.
+ */
+export const MAX_TIME_STEP = 5;
+
+/**
+ * How long hikka.io gets to answer about the user's list: changes to it wait
+ * for each other, so one left unanswered would hold up the rest.
+ */
+export const WATCH_LIST_TIMEOUT_MS = 10_000;
+
+/** Pauses before marking an episode is tried again, when hikka.io fails. */
+export const MARK_RETRY_DELAYS_MS = [2_000, 10_000, 30_000];
+
+/** How long a question about the user's list stays, over an ending. */
+export const MARK_ASK_MS = 20_000;
+
 /**
  * Share of an episode after which the next one's anime loads, so it starts
  * at once even when it is another anime's.

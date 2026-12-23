@@ -3,13 +3,11 @@ import { useEffect, useRef } from 'react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { onNextTrack, useIFramePlayer } from '@/hooks/use-iframe-player';
 import { watchDataQuery } from '@/hooks/use-watch-data';
-import { hikkaTracker } from '@/utils/hikka-tracker';
 
 import { queryClient } from '../../core/query-client';
 import { followingEpisode, usePlayer } from './context/player-context';
-import { onAnimePage, progressOf } from './context/sources';
 import { isPlayerOpen, playNextQueued } from './player';
-import { WATCHED_SHARE, PRELOAD_SHARE } from './player.constants';
+import { PRELOAD_SHARE } from './player.constants';
 import { nextEpisode, upNext } from './queue/up-next';
 import { useQueue } from './queue/use-queue';
 import { useWatchTogether } from './watch-together/use-watch-together';
@@ -57,9 +55,9 @@ export const playNext = async ({ ended = false } = {}) => {
 };
 
 /**
- * Follows the episode's player: starts shared links where they point, marks
- * the episode watched on hikka.io near its end, takes it off the queue once
- * it plays and offers what follows once it ends.
+ * Follows the episode's player: starts shared links where they point, takes
+ * the episode off the queue once it plays and offers what follows once it
+ * ends.
  */
 const PlayerIFrameEffects = () => {
   const {
@@ -72,9 +70,7 @@ const PlayerIFrameEffects = () => {
     reset: resetIFramePlayer,
   } = useIFramePlayer();
   const handledEndCountRef = useRef(0);
-  const watchedRef = useRef(false);
   const preloadedRef = useRef(false);
-  const skipWatchedCheckEpisodeKeyRef = useRef<string | undefined>(undefined);
   const {
     slug,
     sharedParams,
@@ -93,8 +89,6 @@ const PlayerIFrameEffects = () => {
   useEffect(() => {
     if (!episodeKey) return;
 
-    skipWatchedCheckEpisodeKeyRef.current = episodeKey;
-    watchedRef.current = false;
     preloadedRef.current = false;
     upNext.cancel();
     resetIFramePlayer();
@@ -184,33 +178,6 @@ const PlayerIFrameEffects = () => {
       void queryClient.prefetchQuery(watchDataQuery(next.slug));
     }
   }, [currentTime, duration, slug]);
-
-  useEffect(() => {
-    if (!currentEpisode) return;
-
-    // Right after a switch, the time is still the previous episode's.
-    if (
-      skipWatchedCheckEpisodeKeyRef.current === getEpisodeKey(currentEpisode)
-    ) {
-      skipWatchedCheckEpisodeKeyRef.current = undefined;
-      return;
-    }
-
-    if (
-      !isReady ||
-      !duration ||
-      watchedRef.current ||
-      currentTime / duration <= WATCHED_SHARE ||
-      // The page's tracker is another anime's.
-      !onAnimePage(slug) ||
-      progressOf(slug) + 1 !== currentEpisode.episode
-    ) {
-      return;
-    }
-
-    hikkaTracker.advance();
-    watchedRef.current = true;
-  }, [currentEpisode, currentTime, duration, isReady, slug]);
 
   useEffect(() => {
     if (endedCount === 0) {

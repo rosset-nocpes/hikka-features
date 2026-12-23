@@ -6,6 +6,7 @@ import NavbarAction, { NAVBAR_ACTION_UI } from '@/components/navbar-action';
 import { BaseFeature } from '../../core/base-feature';
 import { HikkaPages } from '../../core/core.enums';
 import { openPlayer } from './player';
+import { useWatchProgress } from './progress/watch-list';
 import QueueMenu from './queue/queue-menu';
 
 export default class WatchButtonFeature extends BaseFeature {
@@ -31,19 +32,27 @@ const WatchButton = ({ container }: { container: HTMLElement }) => {
   const { enabled } = useSettings().features.player;
   const { slug } = usePageStore();
   const query = useWatchData();
+  // The player opens on the episode after it.
+  const progress = useWatchProgress(slug);
+  const isLoading = query.isLoading || progress.isLoading;
   // The backend answers with no teams when no site has the anime.
   const data = query.data?.teams.length ? query.data : undefined;
 
   useEffect(() => {
-    if (data && slug && opensPlayer(new URLSearchParams(location.search))) {
+    if (
+      data &&
+      !isLoading &&
+      slug &&
+      opensPlayer(new URLSearchParams(location.search))
+    ) {
       openPlayer(data, slug);
     }
-  }, [data, slug]);
+  }, [data, isLoading, slug]);
 
   return (
     <NavbarAction
       enabled={enabled}
-      status={{ isLoading: query.isLoading, found: !!data }}
+      status={{ isLoading, found: !!data && !isLoading }}
       label="Перегляд"
       icon={
         <MaterialSymbolsSubscriptionsOutlineRounded className="size-full" />

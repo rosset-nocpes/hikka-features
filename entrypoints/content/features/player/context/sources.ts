@@ -1,25 +1,15 @@
 import { findFavorite } from '@/utils/favorite-team';
-import { hikkaTracker } from '@/utils/hikka-tracker';
 
 import type { QueueItem } from '../queue/use-queue';
 import type { SharedPlayerParams } from './link-params';
 
+import { progressOf } from '../progress/watch-list';
 import {
   hasEpisode,
   type MergedTeam,
   pickEpisodes,
   pickPriorityTeam,
 } from '../teams';
-
-/** Whether the page is `slug`'s, whose tracker the player may read and use. */
-export const onAnimePage = (slug?: string) => {
-  const page = usePageStore.getState();
-  return !!slug && page.contentType === 'anime' && page.slug === slug;
-};
-
-/** Episodes of `slug` the user watched, known on its own page only. */
-export const progressOf = (slug?: string) =>
-  onAnimePage(slug) ? hikkaTracker.progress : 0;
 
 /** The episode after the user's progress on hikka.io, else the first. */
 export const nextUnwatched = (episodes: API.EpisodeData[], slug?: string) =>

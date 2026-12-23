@@ -1,5 +1,6 @@
 import MaterialSymbolsAutoplayRounded from '~icons/material-symbols/autoplay-rounded';
 import MaterialSymbolsBlurOnRounded from '~icons/material-symbols/blur-on-rounded';
+import MaterialSymbolsCheckCircleOutlineRounded from '~icons/material-symbols/check-circle-outline-rounded';
 import MaterialSymbolsFastForwardRounded from '~icons/material-symbols/fast-forward-rounded';
 import MaterialSymbolsFormatListNumberedRounded from '~icons/material-symbols/format-list-numbered-rounded';
 import MaterialSymbolsPictureInPictureAltRounded from '~icons/material-symbols/picture-in-picture-alt-rounded';
@@ -97,6 +98,13 @@ const PlayerSettings = () => {
           icon={<MaterialSymbolsAutoplayRounded />}
           label="Автопрогравання"
           description="Наступна серія вмикається сама"
+        />
+        <FeatureSwitch
+          feature="player"
+          option="autoMark"
+          icon={<MaterialSymbolsCheckCircleOutlineRounded />}
+          label="Позначати переглянуте"
+          description="Оновлює прогрес у списку на hikka.io"
         />
         <SegmentedOption
           icon={<MaterialSymbolsFastForwardRounded />}

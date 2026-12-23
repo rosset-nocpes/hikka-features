@@ -25,6 +25,7 @@ import PlayerIFrameEffects from './player-iframe-effects';
 import PlayerMiniBar from './player-mini-bar';
 import PlayerNavbar from './player-navbar';
 import PlayerOverlay from './player-overlay/player-overlay';
+import { watchTracker } from './progress/watch-tracker';
 import { setPanelTab } from './queue/panel-tabs';
 import { notifyQueue } from './queue/queue-notice';
 import { type QueueItem, queueKey, useQueue } from './queue/use-queue';
@@ -42,6 +43,7 @@ const playerUi = new ModalUi({
       '[-webkit-tap-highlight-color:transparent]',
     );
     activityReporter.start();
+    watchTracker.start();
   },
   render: () => (
     // Under reduced motion, Motion keeps only the fades.
@@ -54,6 +56,7 @@ const playerUi = new ModalUi({
   onRemove: () => {
     useWatchTogether.getState().leave();
     activityReporter.stop();
+    watchTracker.stop();
 
     const { fullscreen, toggleFullscreen, setVideoPiPActive, setMiniPlayer } =
       usePlayer.getState();

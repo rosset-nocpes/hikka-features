@@ -85,6 +85,8 @@ interface AppState {
       teamPriorityTranslation: PreferredTranslation;
       /** What follows an episode starts by itself after a short countdown. */
       autoplayNext: boolean;
+      /** Watched episodes are marked in the user's list on hikka.io. */
+      autoMark: boolean;
       /**
        * Openings, endings and recaps: no button, a button to skip them, or
        * skipped as they start (once each, so seeking back plays them).
@@ -165,6 +167,7 @@ export const useSettings = create<AppState>()(
           teamPriority: [],
           teamPriorityTranslation: 'dub',
           autoplayNext: true,
+          autoMark: true,
           skipSegments: 'button',
         },
         reader: {

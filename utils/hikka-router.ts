@@ -45,6 +45,13 @@ export function ownPageRoute(path: string) {
 export const NAVIGATE_EVENT = 'hikka-features:navigate';
 /** The router finished opening a path, the site's own links included. */
 export const NAVIGATED_EVENT = 'hikka-features:navigated';
+/**
+ * The user's progress in an anime, as the site loaded or changed it;
+ * `detail` is `{ slug, episodes }` as JSON.
+ */
+export const WATCH_PROGRESS_EVENT = 'hikka-features:watch-progress';
+/** The extension changed an anime's list entry; `detail` is `{ slug }` as JSON. */
+export const WATCH_SAVED_EVENT = 'hikka-features:watch-saved';
 /** Set on `<html>` once the router answers navigation requests. */
 export const ROUTER_READY_ATTRIBUTE = 'data-hikka-features-router';
 /** Set on `<html>` once a page of the extension's loaded directly is in the site's layout. */

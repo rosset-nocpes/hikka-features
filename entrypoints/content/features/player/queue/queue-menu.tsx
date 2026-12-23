@@ -33,8 +33,9 @@ import { Hint } from '@/components/ui/tooltip';
 import { plural } from '@/utils/plural';
 
 import { usePlayer } from '../context/player-context';
-import { preferredTeam, progressOf, teamsOf } from '../context/sources';
+import { preferredTeam, teamsOf } from '../context/sources';
 import { isPlayerOpen, playQueue, showQueue } from '../player';
+import { progressOf } from '../progress/watch-list';
 import { getEpisodeTitle, revealRow } from '../sidebar/episode-list';
 import { getEpisodeRanges, groupTeams, type MergedTeam } from '../teams';
 import { useActiveQueue } from './use-active-queue';

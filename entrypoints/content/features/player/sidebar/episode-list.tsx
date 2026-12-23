@@ -29,7 +29,7 @@ import { Hint } from '@/components/ui/tooltip';
 import { useScrollParent } from '@/hooks/use-scroll-parent';
 
 import { usePlayer } from '../context/player-context';
-import { progressOf } from '../context/sources';
+import { useWatchProgress } from '../progress/watch-list';
 import { useActiveQueue } from '../queue/use-active-queue';
 import { type QueueItem, queueKey } from '../queue/use-queue';
 
@@ -165,6 +165,7 @@ const EpisodeList = () => {
   const { container, slug, team, currentEpisode, setEpisode } = usePlayer();
   const episodes = team?.episodes;
   const queue = useActiveQueue();
+  const { data: watched = 0 } = useWatchProgress(slug);
   const revealedRef = useRef(false);
 
   // A gap's divider goes above the episode after it.
@@ -212,7 +213,6 @@ const EpisodeList = () => {
 
   if (!episodes?.length) return null;
 
-  const watched = progressOf(slug);
   const queued = new Set(queue.items.map(queueKey));
   const numbered = episodes.some((episode) => getEpisodeTitle(episode));
   const numberWidth = `${String(Math.max(...episodes.map(({ episode }) => episode))).length}ch`;

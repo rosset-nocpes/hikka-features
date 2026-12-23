@@ -30,6 +30,7 @@ export interface HikkaContent {
   image?: string | null;
   year?: number | null;
   episodes_total?: number | null;
+  episodes_released?: number | null;
   chapters?: number | null;
   /** A character's anime and manga. */
   anime_count?: number;
