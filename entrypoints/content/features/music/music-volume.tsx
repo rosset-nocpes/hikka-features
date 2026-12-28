@@ -1,20 +1,16 @@
 /** Changing the volume by scrolling over the player, in either view. */
 import {
-  type FC,
   type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
   useEffect,
 } from 'react';
 import { create } from 'zustand';
-import MaterialSymbolsMouseOutline from '~icons/material-symbols/mouse-outline';
 
 import {
   MediaButton,
   VolumeIcon,
   VolumeSlider,
 } from '@/components/media/controls';
-import { STORAGE_KEYS } from '@/constants/storage';
-import { StoredValue } from '@/utils/stored-value';
 
 import { useMusic } from './use-music';
 
@@ -31,22 +27,9 @@ const STEP_PX = 100;
 const SCROLL_GAP_MS = 200;
 /** How long the level stays after its last change. */
 const SHOWN_MS = 1000;
-/** After changing the volume this many times, one knows how: no more hint. */
-const HINT_USES = 3;
 
-const storedUses = new StoredValue<number>(STORAGE_KEYS.musicVolumeScrolls);
-
-const useVolumeScroll = create(() => ({
-  /** The volume is being changed: its level shows. */
-  shown: false,
-  /** Until it's read, enough of them not to flash the hint. */
-  uses: HINT_USES,
-}));
-
-void storedUses
-  .get()
-  .then((uses = 0) => useVolumeScroll.setState({ uses }))
-  .catch(() => undefined);
+/** Whether the volume is being changed, which its level shows for. */
+const useVolumeScroll = create(() => ({ shown: false }));
 
 export const useVolumeShown = () => useVolumeScroll((state) => state.shown);
 
@@ -66,12 +49,10 @@ const changeVolume = (by: number) => {
 
   useVolumeScroll.setState({ shown: true });
   clearTimeout(hideTimer);
-  hideTimer = window.setTimeout(() => {
-    // Counted once the level is gone, so the hint doesn't leave under it.
-    const uses = useVolumeScroll.getState().uses + 1;
-    useVolumeScroll.setState({ shown: false, uses });
-    if (uses <= HINT_USES) void storedUses.set(uses);
-  }, SHOWN_MS);
+  hideTimer = window.setTimeout(
+    () => useVolumeScroll.setState({ shown: false }),
+    SHOWN_MS,
+  );
 };
 
 /** The list under the pointer, if it has anywhere to scroll. */
@@ -179,26 +160,6 @@ export const VolumeStatus = () => {
 };
 
 /**
- * Whether to say that scrolling changes the volume: until one has done it a
- * few times. What shows it does so only under a mouse.
- */
-export const useVolumeHint = () =>
-  useVolumeScroll((state) => state.uses < HINT_USES);
-
-export const VolumeHint: FC<{ className?: string }> = ({ className }) => (
-  <span
-    aria-hidden
-    className={cn(
-      'text-muted-foreground pointer-events-none flex items-center gap-1 text-xs leading-4 whitespace-nowrap opacity-0 transition-opacity duration-150 ease-out group-hover/view:opacity-100',
-      className,
-    )}
-  >
-    <MaterialSymbolsMouseOutline className="size-3.5 shrink-0" />
-    Гучність — прокруткою
-  </span>
-);
-
-/**
  * In the bar, the level takes the place of the progress and its times while
  * it changes. In the text's colour: the accent is the track's progress.
  */
@@ -239,7 +200,6 @@ export const VolumeControl = () => {
   const setVolume = useMusic((state) => state.setVolume);
   const toggleMute = useMusic((state) => state.toggleMute);
   const shown = useVolumeShown();
-  const hint = useVolumeHint();
   const silent = level === 0;
   return (
     <>
@@ -251,14 +211,6 @@ export const VolumeControl = () => {
         <VolumeIcon silent={silent} volume={level} />
       </MediaButton>
       <div className="group/volume relative min-w-0 flex-1">
-        {hint && (
-          <VolumeHint
-            className={cn(
-              'absolute -top-1.5 left-0 group-hover/volume:opacity-0',
-              shown && 'opacity-0!',
-            )}
-          />
-        )}
         <span
           aria-hidden
           className={cn(

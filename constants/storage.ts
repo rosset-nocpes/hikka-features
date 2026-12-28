@@ -8,7 +8,6 @@ export const STORAGE_KEYS = {
   readerSettings: 'reader-settings',
   readerTranslatorFilters: 'reader-translator-filters',
   musicVolume: 'music-volume',
-  musicVolumeScrolls: 'music-volume-scrolls',
   musicModes: 'music-modes',
   accountLogin: 'account-login',
   watchTogetherClosedInvites: 'watchTogetherClosedInvites',
