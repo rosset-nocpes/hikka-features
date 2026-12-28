@@ -23,6 +23,8 @@ export interface CornerStore {
 /** Gap to the viewport edges; top corners also clear hikka's header. */
 const MARGIN = 16;
 const HEADER_HEIGHT = 64;
+/** hikka's bottom navigation on phones; hidden, so 0 high, on wider screens. */
+const TAB_BAR = 'nav[class*="--tab-bar-height"]';
 /** Between cards that share a corner. */
 const STACK_GAP = 8;
 /** Movement before a press on a handle turns into a drag. */
@@ -74,9 +76,20 @@ const stackOffset = (cards: Record<string, StackedCard>, id: string) => {
 export const reducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Where the card's top-left corner may go: the viewport minus scrollbars and margins. */
+const swallow = (event: Event) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+
+/**
+ * Where the card's top-left corner may go: the viewport minus scrollbars,
+ * margins and the bottom navigation, which stays in reach.
+ */
 const bounds = (width: number, height: number) => {
-  const { clientWidth, clientHeight } = document.documentElement;
+  const { clientWidth, clientHeight: viewportHeight } =
+    document.documentElement;
+  const tabBar = document.querySelector<HTMLElement>(TAB_BAR);
+  const clientHeight = viewportHeight - (tabBar?.offsetHeight ?? 0);
   // Narrow screens get thinner margins rather than a cut-off card.
   const marginX = Math.max(0, Math.min(MARGIN, (clientWidth - width) / 2));
   const marginY = Math.max(0, Math.min(MARGIN, (clientHeight - height) / 2));
@@ -217,11 +230,15 @@ export const useFloatingCard = (
     (event: ReactPointerEvent<HTMLElement>) => {
       const card = cardRef.current;
       if (!floating || !card || event.button !== 0) return;
-      event.preventDefault();
 
       // Capture keeps the moves coming while the pointer is over an iframe.
+      // A control inside the handle captures them itself, or its click would
+      // go to the handle instead; it also takes the focus, as any press does.
       const handle = event.currentTarget;
-      handle.setPointerCapture(event.pointerId);
+      const pressed = (event.target as Element).closest('a, button');
+      const control = pressed && handle.contains(pressed) ? pressed : handle;
+      if (control === handle) event.preventDefault();
+      control.setPointerCapture(event.pointerId);
 
       const { offsetWidth: width, offsetHeight: height } = card;
       const { minX, maxX, minY, maxY } = bounds(width, height);
@@ -259,6 +276,9 @@ export const useFloatingCard = (
         cancelAnimationFrame(frame);
         if (!dragging) return;
         delete card.dataset.dragging;
+        // Letting go over the control the drag began on isn't a click on it.
+        card.addEventListener('click', swallow, { capture: true });
+        setTimeout(() => card.removeEventListener('click', swallow, true));
 
         const first = samples[0]!;
         const last = samples.at(-1)!;

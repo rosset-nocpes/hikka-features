@@ -61,6 +61,7 @@ const SongLink: FC<Props> = ({ spotify, release, className, tooltip }) => {
         <a
           href={link}
           {...NEW_TAB}
+          draggable={false}
           onClick={(event) => event.stopPropagation()}
         />
       }

@@ -38,7 +38,6 @@ const VolumeControl = ({
   const changeVolume = useIFramePlayer((state) => state.changeVolume);
   return (
     <VolumeSlideOut
-      wide
       open={open}
       onOpen={onOpen}
       volume={isMuted ? 0 : volume}

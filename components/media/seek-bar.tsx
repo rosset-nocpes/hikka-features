@@ -103,9 +103,12 @@ const useSliderTooltip = ({
     [duration, step],
   );
 
-  const handleMouseMove = (e: React.MouseEvent) => updateFromClientX(e.clientX);
+  // A mouse only: after a tap nothing would say the pointer has left.
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse') updateFromClientX(e.clientX);
+  };
 
-  const handleMouseLeave = () => {
+  const handlePointerLeave = () => {
     if (isSeeking) return;
     setHoverTime(null);
     setHoverX(null);
@@ -116,16 +119,22 @@ const useSliderTooltip = ({
     if (!isSeeking) return;
 
     const onMove = (e: PointerEvent) => updateFromClientX(e.clientX);
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
+      // Let go over the bar, a mouse still hovers it.
+      if (e.pointerType === 'mouse' && trackRef.current?.matches(':hover')) {
+        return;
+      }
       setHoverTime(null);
       setHoverX(null);
     };
 
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
     return () => {
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
     };
   }, [isSeeking, updateFromClientX]);
 
@@ -168,10 +177,17 @@ const useSliderTooltip = ({
     hoverTime,
     hoverX,
     tooltipStyle,
-    handleMouseMove,
-    handleMouseLeave,
+    handlePointerMove,
+    handlePointerLeave,
   };
 };
+
+/**
+ * A slider's round thumb, for `knob`: out on hover, while dragged and, ringed,
+ * on keyboard focus. The slider's root is its `group`.
+ */
+export const SLIDER_KNOB =
+  'bg-primary has-focus-visible:ring-ring/60 size-3 rounded-full opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 has-focus-visible:opacity-100 has-focus-visible:ring-3 data-dragging:opacity-100 [@media(hover:none)]:opacity-100';
 
 /** Classes for a seek bar's place in its toolbar. */
 export interface SeekBarLayout {
@@ -186,6 +202,15 @@ export interface SeekBarProps extends SeekBarLayout {
   seek: (time: number) => void;
   /** The thin track of the compact layouts. */
   compact: boolean;
+  /** Shows where it is with a round thumb. */
+  knob?: boolean;
+  /** Thickens under the pointer, within a strip that keeps its height. */
+  grows?: boolean;
+  /**
+   * Takes the time under the pointer, to show it in place of the bar's own
+   * tooltip; null once the pointer is gone.
+   */
+  onHover?: (time: number | null) => void;
   /** Keeps the hover time inside it; the viewport otherwise. */
   overlay?: HTMLElement | null;
 }
@@ -199,6 +224,9 @@ export const SeekBar = ({
   bufferedTime,
   seek,
   compact: isCompact,
+  knob,
+  grows,
+  onHover,
   overlay = null,
 }: SeekBarProps) => {
   const step = duration > 0 ? (1 / duration) * 100 : 1;
@@ -220,8 +248,8 @@ export const SeekBar = ({
     hoverTime,
     hoverX,
     tooltipStyle,
-    handleMouseMove,
-    handleMouseLeave,
+    handlePointerMove,
+    handlePointerLeave,
   } = useSliderTooltip({ isSeeking, duration, step, overlay });
 
   useEffect(() => {
@@ -247,6 +275,9 @@ export const SeekBar = ({
   const showTooltip =
     hoverTime !== null && !isNaN(hoverTime) && hoverX !== null && duration > 0;
 
+  const hovered = showTooltip ? hoverTime : null;
+  useEffect(() => onHover?.(hovered), [hovered, onHover]);
+
   return (
     <div ref={wrapperRef} className={cn('relative flex w-full', className)}>
       <SliderPrimitive.Root
@@ -259,21 +290,34 @@ export const SeekBar = ({
         disabled={duration === 0}
         step={step}
         onValueChange={handleValueChange}
+        // Chrome moves a tap to the nearest thing with a click handler: without
+        // one here, a tap on the bar can press a button beside it.
+        onClick={() => {}}
         onPointerDown={() => setIsSeeking(true)}
         onPointerUp={() => setIsSeeking(false)}
         onValueCommitted={handleValueCommitted}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
       >
         <SliderPrimitive.Control
           className={cn(
             'relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col',
-            isCompact ? 'pt-2' : 'pt-4',
+            // Even around the track, which the thumb is centred on.
+            grows
+              ? 'h-4.5 [@media(hover:none)]:h-6'
+              : knob
+                ? 'py-2 [@media(hover:none)]:py-2.5'
+                : isCompact
+                  ? 'pt-2'
+                  : 'pt-4',
           )}
         >
           <SliderPrimitive.Track
             className={cn(
-              'border-shadow bg-secondary relative w-full grow overflow-hidden rounded-full transition-transform duration-100 motion-safe:group-hover:scale-y-150',
+              'border-shadow bg-secondary relative w-full grow overflow-hidden rounded-full',
+              grows
+                ? 'transition-[height] duration-150 ease-out group-hover:h-1.5 group-has-focus-visible:h-1.5 data-dragging:h-1.5 motion-reduce:transition-none'
+                : 'transition-transform duration-100 motion-safe:group-hover:scale-y-150',
               isCompact ? 'h-0.5' : 'h-1',
             )}
           >
@@ -289,11 +333,21 @@ export const SeekBar = ({
             )}
             <SliderPrimitive.Indicator className="bg-primary absolute h-full" />
           </SliderPrimitive.Track>
-          <SliderPrimitive.Thumb />
+          <SliderPrimitive.Thumb
+            className={cn(
+              knob && SLIDER_KNOB,
+              grows &&
+                'has-focus-visible:ring-ring/60 size-2 rounded-full has-focus-visible:ring-3',
+            )}
+            getAriaLabel={() => 'Час відтворення'}
+            getAriaValueText={(_, percent) =>
+              `${formatTime((percent / 100) * duration)} з ${formatTime(duration)}`
+            }
+          />
         </SliderPrimitive.Control>
       </SliderPrimitive.Root>
 
-      {showTooltip && (
+      {showTooltip && !onHover && (
         <div
           ref={tooltipRef}
           className="bg-tooltip text-tooltip-foreground pointer-events-none absolute z-50 -translate-x-1/2 rounded-md px-3 py-1.5 text-xs font-medium tabular-nums shadow-md"
