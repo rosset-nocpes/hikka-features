@@ -41,8 +41,6 @@ const CommunitySettings = () => {
         )}
       </SettingsGroup>
 
-      {signedIn && <HistorySettings />}
-
       <SettingsGroup title="Команди">
         {signedIn && (
           <FeatureSwitch
@@ -59,6 +57,8 @@ const CommunitySettings = () => {
           description="У меню «Спільнота» й пошуку"
         />
       </SettingsGroup>
+
+      {signedIn && <HistorySettings />}
     </SettingsPage>
   );
 };
