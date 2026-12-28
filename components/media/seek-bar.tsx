@@ -103,9 +103,12 @@ const useSliderTooltip = ({
     [duration, step],
   );
 
-  const handleMouseMove = (e: React.MouseEvent) => updateFromClientX(e.clientX);
+  // A mouse only: after a tap nothing would say the pointer has left.
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse') updateFromClientX(e.clientX);
+  };
 
-  const handleMouseLeave = () => {
+  const handlePointerLeave = () => {
     if (isSeeking) return;
     setHoverTime(null);
     setHoverX(null);
@@ -116,16 +119,22 @@ const useSliderTooltip = ({
     if (!isSeeking) return;
 
     const onMove = (e: PointerEvent) => updateFromClientX(e.clientX);
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
+      // Let go over the bar, a mouse still hovers it.
+      if (e.pointerType === 'mouse' && trackRef.current?.matches(':hover')) {
+        return;
+      }
       setHoverTime(null);
       setHoverX(null);
     };
 
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
     return () => {
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
     };
   }, [isSeeking, updateFromClientX]);
 
@@ -168,10 +177,40 @@ const useSliderTooltip = ({
     hoverTime,
     hoverX,
     tooltipStyle,
-    handleMouseMove,
-    handleMouseLeave,
+    handlePointerMove,
+    handlePointerLeave,
   };
 };
+
+/** For a slider that `grows`: its thumb, which only the keyboard's focus shows. */
+export const GROWING_THUMB =
+  'has-focus-visible:ring-ring/60 size-2 rounded-full has-focus-visible:ring-3';
+
+/** And its track, thicker under the pointer, dragged or focused. */
+export const GROWING_TRACK =
+  'transition-[height] duration-150 ease-out group-hover:h-2 group-has-focus-visible:h-2 data-dragging:h-2 motion-reduce:transition-none';
+
+/**
+ * Shows late enough that a quick seek or track change doesn't flash it. Under
+ * reduced motion, the whole track pulses instead.
+ */
+const LoadingSweep = ({ loading }: { loading: boolean }) => (
+  <div
+    role="status"
+    aria-label={loading ? 'Завантаження' : undefined}
+    className={cn(
+      'pointer-events-none absolute inset-0 transition-opacity',
+      loading ? 'opacity-100 delay-400 duration-200' : 'opacity-0 duration-150',
+    )}
+  >
+    <div
+      className={cn(
+        'motion-safe:via-foreground motion-reduce:bg-foreground/60 h-full motion-safe:w-2/5 motion-safe:animate-[seek-loading_1.4s_linear_infinite] motion-safe:bg-linear-to-r motion-safe:from-transparent motion-safe:to-transparent motion-reduce:animate-pulse',
+        !loading && '[animation-play-state:paused]!',
+      )}
+    />
+  </div>
+);
 
 /** Classes for a seek bar's place in its toolbar. */
 export interface SeekBarLayout {
@@ -183,9 +222,18 @@ export interface SeekBarProps extends SeekBarLayout {
   currentTime: number;
   duration: number;
   bufferedTime: number;
+  /** A light sweeps along the track while it's on. */
+  loading?: boolean;
   seek: (time: number) => void;
   /** The thin track of the compact layouts. */
   compact: boolean;
+  /** Thickens under the pointer, within a strip that keeps its height. */
+  grows?: boolean;
+  /**
+   * Takes the time under the pointer, to show it in place of the bar's own
+   * tooltip; null once the pointer is gone.
+   */
+  onHover?: (time: number | null) => void;
   /** Keeps the hover time inside it; the viewport otherwise. */
   overlay?: HTMLElement | null;
 }
@@ -197,8 +245,11 @@ export const SeekBar = ({
   currentTime,
   duration,
   bufferedTime,
+  loading,
   seek,
   compact: isCompact,
+  grows,
+  onHover,
   overlay = null,
 }: SeekBarProps) => {
   const step = duration > 0 ? (1 / duration) * 100 : 1;
@@ -220,8 +271,8 @@ export const SeekBar = ({
     hoverTime,
     hoverX,
     tooltipStyle,
-    handleMouseMove,
-    handleMouseLeave,
+    handlePointerMove,
+    handlePointerLeave,
   } = useSliderTooltip({ isSeeking, duration, step, overlay });
 
   useEffect(() => {
@@ -247,6 +298,9 @@ export const SeekBar = ({
   const showTooltip =
     hoverTime !== null && !isNaN(hoverTime) && hoverX !== null && duration > 0;
 
+  const hovered = showTooltip ? hoverTime : null;
+  useEffect(() => onHover?.(hovered), [hovered, onHover]);
+
   return (
     <div ref={wrapperRef} className={cn('relative flex w-full', className)}>
       <SliderPrimitive.Root
@@ -259,26 +313,43 @@ export const SeekBar = ({
         disabled={duration === 0}
         step={step}
         onValueChange={handleValueChange}
+        // Chrome moves a tap to the nearest thing with a click handler: without
+        // one here, a tap on the bar can press a button beside it.
+        onClick={() => {}}
         onPointerDown={() => setIsSeeking(true)}
         onPointerUp={() => setIsSeeking(false)}
         onValueCommitted={handleValueCommitted}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
       >
         <SliderPrimitive.Control
           className={cn(
             'relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col',
-            isCompact ? 'pt-2' : 'pt-4',
+            grows
+              ? 'h-4.5 [@media(hover:none)]:h-6'
+              : isCompact
+                ? 'pt-2'
+                : 'pt-4',
+            // Disabled until the length is known, but not dimmed: it's busy.
+            loading && 'data-disabled:opacity-100',
           )}
         >
           <SliderPrimitive.Track
             className={cn(
-              'border-shadow bg-secondary relative w-full grow overflow-hidden rounded-full transition-transform duration-100 motion-safe:group-hover:scale-y-150',
+              'border-shadow bg-secondary relative w-full grow overflow-hidden rounded-full',
+              grows
+                ? GROWING_TRACK
+                : 'transition-transform duration-100 motion-safe:group-hover:scale-y-150',
               isCompact ? 'h-0.5' : 'h-1',
             )}
           >
             <div
-              className="bg-secondary-foreground/30 absolute h-full"
+              className={cn(
+                'absolute h-full',
+                grows
+                  ? 'bg-secondary-foreground/15'
+                  : 'bg-secondary-foreground/30',
+              )}
               style={{ width: `${bufferedPercent}%` }}
             />
             {showTooltip && (
@@ -288,12 +359,19 @@ export const SeekBar = ({
               />
             )}
             <SliderPrimitive.Indicator className="bg-primary absolute h-full" />
+            {loading !== undefined && <LoadingSweep loading={loading} />}
           </SliderPrimitive.Track>
-          <SliderPrimitive.Thumb />
+          <SliderPrimitive.Thumb
+            className={cn(grows && GROWING_THUMB)}
+            getAriaLabel={() => 'Час відтворення'}
+            getAriaValueText={(_, percent) =>
+              `${formatTime((percent / 100) * duration)} з ${formatTime(duration)}`
+            }
+          />
         </SliderPrimitive.Control>
       </SliderPrimitive.Root>
 
-      {showTooltip && (
+      {showTooltip && !onHover && (
         <div
           ref={tooltipRef}
           className="bg-tooltip text-tooltip-foreground pointer-events-none absolute z-50 -translate-x-1/2 rounded-md px-3 py-1.5 text-xs font-medium tabular-nums shadow-md"

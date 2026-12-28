@@ -17,6 +17,7 @@ import MaterialSymbolsVolumeDownOutlineRounded from '~icons/material-symbols/vol
 import MaterialSymbolsVolumeOffOutlineRounded from '~icons/material-symbols/volume-off-outline-rounded';
 import MaterialSymbolsVolumeUpOutlineRounded from '~icons/material-symbols/volume-up-outline-rounded';
 
+import { GROWING_THUMB, GROWING_TRACK } from '@/components/media/seek-bar';
 import SwapIcon from '@/components/swap-icon';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -102,6 +103,7 @@ interface MediaButtonProps {
   disabled?: boolean;
   /** A toggle's state, e.g. a panel it opens. */
   pressed?: boolean;
+  className?: string;
   children: ReactNode;
 }
 
@@ -112,6 +114,7 @@ export const MediaButton: FC<MediaButtonProps> = ({
   onClick,
   disabled,
   pressed,
+  className,
   children,
 }) => (
   <MediaTooltip label={label} shortcut={shortcut}>
@@ -120,7 +123,7 @@ export const MediaButton: FC<MediaButtonProps> = ({
       size="icon-sm"
       disabled={disabled}
       aria-pressed={pressed}
-      className={cn(pressed && 'bg-muted text-foreground')}
+      className={cn(pressed && 'bg-muted text-foreground', className)}
       onClick={onClick}
     >
       {children}
@@ -188,9 +191,18 @@ interface VolumeSliderProps {
   /** 0 to 1. */
   volume: number;
   onChange: (volume: number) => void;
+  /** Thickens under the pointer, as the seek bar's `grows` does. */
+  grows?: boolean;
+  /** Stays thick, e.g. while something else moves it. */
+  held?: boolean;
 }
 
-export const VolumeSlider = ({ volume, onChange }: VolumeSliderProps) => (
+export const VolumeSlider = ({
+  volume,
+  onChange,
+  grows,
+  held,
+}: VolumeSliderProps) => (
   <SliderPrimitive.Root
     aria-label="Гучність"
     className="relative flex w-full touch-none items-center select-none"
@@ -198,10 +210,18 @@ export const VolumeSlider = ({ volume, onChange }: VolumeSliderProps) => (
     onValueChange={(value) => onChange((value as number) / 100)}
   >
     <SliderPrimitive.Control className="group relative flex h-8 w-full cursor-pointer touch-none items-center outline-hidden select-none data-disabled:opacity-50">
-      <SliderPrimitive.Track className="bg-secondary relative h-1 w-full grow overflow-hidden rounded-full transition-transform duration-100 motion-safe:group-hover:scale-y-150">
+      <SliderPrimitive.Track
+        className={cn(
+          'bg-secondary relative h-1 w-full grow overflow-hidden rounded-full',
+          grows
+            ? GROWING_TRACK
+            : 'transition-transform duration-100 motion-safe:group-hover:scale-y-150',
+          held && 'h-2',
+        )}
+      >
         <SliderPrimitive.Indicator className="bg-primary absolute h-full" />
       </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb />
+      <SliderPrimitive.Thumb className={cn(grows && GROWING_THUMB)} />
     </SliderPrimitive.Control>
   </SliderPrimitive.Root>
 );
@@ -209,8 +229,6 @@ export const VolumeSlider = ({ volume, onChange }: VolumeSliderProps) => (
 interface VolumeSlideOutProps extends VolumeSliderProps {
   /** The mute button the slider slides out of. */
   children: ReactNode;
-  /** The video toolbar's longer slider; the music player's is shorter. */
-  wide?: boolean;
   /** Kept out without hover or focus, e.g. while the pointer is nearby. */
   open?: boolean;
   /** The mouse came over it. */
@@ -220,7 +238,6 @@ interface VolumeSlideOutProps extends VolumeSliderProps {
 /** A mute button whose volume slider slides out on hover or focus. */
 export const VolumeSlideOut = ({
   children,
-  wide,
   open,
   onOpen,
   ...slider
@@ -234,18 +251,12 @@ export const VolumeSlideOut = ({
     <div
       className={cn(
         'overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-opacity',
-        wide
-          ? 'group-hover/volume:w-24 group-has-focus-visible/volume:w-24 has-data-dragging:w-24'
-          : 'group-hover/volume:w-20 group-has-focus-visible/volume:w-20 has-data-dragging:w-20',
+        'group-hover/volume:w-24 group-has-focus-visible/volume:w-24 has-data-dragging:w-24',
         'group-hover/volume:opacity-100 group-has-focus-visible/volume:opacity-100 has-data-dragging:opacity-100',
-        open
-          ? wide
-            ? 'w-24 opacity-100'
-            : 'w-20 opacity-100'
-          : 'w-0 opacity-0',
+        open ? 'w-24 opacity-100' : 'w-0 opacity-0',
       )}
     >
-      <div className={cn('px-2', wide ? 'w-24' : 'w-20')}>
+      <div className="w-24 px-2">
         <VolumeSlider {...slider} />
       </div>
     </div>

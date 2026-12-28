@@ -44,6 +44,8 @@ interface MusicState {
   repeat: RepeatMode;
   shuffle: boolean;
   corner: FloatingCorner;
+  /** The full player with the cover, rather than the bar. */
+  expanded: boolean;
 }
 
 interface MusicActions {
@@ -64,6 +66,7 @@ interface MusicActions {
   /** Off, then the queue, then the track, then off again. */
   cycleRepeat: () => void;
   toggleShuffle: () => void;
+  setExpanded: (expanded: boolean) => void;
 }
 
 const idle = {
@@ -413,6 +416,7 @@ export const useMusic = create<MusicState & MusicActions>((set, get) => ({
   repeat: 'off',
   shuffle: false,
   corner: 'bottom-right',
+  expanded: false,
 
   playQueue: (queue, index) => {
     if (!queue[index]) return;
@@ -506,6 +510,7 @@ export const useMusic = create<MusicState & MusicActions>((set, get) => ({
     applyLoop(element);
     saveModes();
   },
+  setExpanded: (expanded) => set({ expanded }),
   toggleShuffle: () => {
     const { queue, index, unshuffled, shuffle } = get();
     if (shuffle) {
