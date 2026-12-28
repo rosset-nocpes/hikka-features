@@ -21,6 +21,7 @@ import {
   SKIP_SHOWN_ALONE_S,
   SKIP_FADE_MS,
 } from '../player.constants';
+import { watchRecorder } from '../progress/watch-recorder';
 import { sameSelection, selectionOf } from '../watch-together/room';
 import { useWatchTogether } from '../watch-together/use-watch-together';
 import { useSkipSegments } from './use-skip-segments';
@@ -275,8 +276,12 @@ const SkipSegmentButton = ({ auto }: { auto: boolean }) => {
     };
   }, [shown, settled, target, top, reduceMotion]);
 
-  const seekPast = (segment: { end: number }) =>
-    useIFramePlayer.getState().seek(endOf(segment));
+  const seekPast = (segment: { end: number }) => {
+    const { currentTime, seek } = useIFramePlayer.getState();
+    const end = endOf(segment);
+    watchRecorder.skipped(end - currentTime);
+    seek(end);
+  };
 
   // The segment it offers, while it shows: fading out, it does nothing. A
   // room that votes votes on it.

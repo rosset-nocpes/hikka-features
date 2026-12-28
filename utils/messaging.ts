@@ -1,5 +1,7 @@
 import type { IFramePlayerCommandPayload } from '@/integrations/iframe-player/protocol';
 
+import type { Sitting } from './convex-api';
+
 export interface RemoteFetchResponse {
   ok: boolean;
   status: number;
@@ -25,6 +27,10 @@ interface BackgroundMessages {
   }): unknown;
   /** An access token for a tab's live connection, or null when signed out. */
   'convex-token'(request: { forceRefresh: boolean }): string | null;
+  /** Keeps a sitting, so far or over, for the user's recap. */
+  'record-sitting'(request: { sitting: Sitting }): void;
+  /** Deletes the user's history: the account's, and what waits to be sent. */
+  'clear-history'(): void;
   /** A fetch on a reader site, which the page's origin couldn't make. */
   'remote-fetch'(request: {
     url: string;

@@ -25,6 +25,7 @@ import PlayerIFrameEffects from './player-iframe-effects';
 import PlayerMiniBar from './player-mini-bar';
 import PlayerNavbar from './player-navbar';
 import PlayerOverlay from './player-overlay/player-overlay';
+import { watchRecorder } from './progress/watch-recorder';
 import { watchTracker } from './progress/watch-tracker';
 import { setPanelTab } from './queue/panel-tabs';
 import { notifyQueue } from './queue/queue-notice';
@@ -44,6 +45,7 @@ const playerUi = new ModalUi({
     );
     activityReporter.start();
     watchTracker.start();
+    watchRecorder.start();
   },
   render: () => (
     // Under reduced motion, Motion keeps only the fades.
@@ -54,6 +56,8 @@ const playerUi = new ModalUi({
     </MotionConfig>
   ),
   onRemove: () => {
+    // First, while the room's members are still known.
+    watchRecorder.stop();
     useWatchTogether.getState().leave();
     activityReporter.stop();
     watchTracker.stop();

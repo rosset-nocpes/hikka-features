@@ -5,6 +5,7 @@ import type { CornerStore, FloatingCorner } from '@/hooks/use-floating-card';
 import { STORAGE_KEYS } from '@/constants/storage';
 import { StoredValue } from '@/utils/stored-value';
 
+import { SittingRecorder } from '../../core/sitting-recorder';
 import { type MusicTrack, OST_LABEL, performerOf } from './animethemes';
 import {
   RESTART_AFTER_S,
@@ -554,6 +555,31 @@ void storedModes.get().then((modes) => {
 });
 
 export const currentTrack = ({ queue, index }: MusicState) => queue[index];
+
+/** Keeps what plays for the year's recap. */
+const listeningRecorder = new SittingRecorder(() => {
+  const music = useMusic.getState();
+  const track = currentTrack(music);
+  if (!track) return undefined;
+  const author = performerOf(track, track.release);
+  return {
+    subject: {
+      type: 'song',
+      animeSlug: track.slug,
+      ostType: track.type,
+      index: track.index,
+      title: track.title,
+      ...(author && { author }),
+    },
+    active: music.playing && !music.loading,
+  };
+});
+
+useMusic.subscribe(({ queue }, previous) => {
+  if (queue === previous.queue) return;
+  if (queue.length) listeningRecorder.start();
+  else listeningRecorder.stop();
+});
 
 /**
  * Plays the queue's current track, which was `previous` until now: loaded

@@ -8,7 +8,8 @@ import { useReader } from './hooks/use-reader';
 
 type Report = FunctionArgs<typeof convexApi.activity.reportReading>;
 
-const currentReport = (): Report | undefined => {
+/** What the open reader shows. */
+export const currentReading = (): Report | undefined => {
   const { contentType, slug } = usePageStore.getState();
   const chapter = useReader.getState().currentChapter;
   if (!slug || !chapter || !Number.isFinite(chapter.chapter)) return undefined;
@@ -25,7 +26,7 @@ const currentReport = (): Report | undefined => {
 
 /** Tells the user's friends what the open reader shows. */
 export const readingReporter = new ActivityReporter<Report>({
-  current: currentReport,
+  current: currentReading,
   subscribe: (listener) => [useReader.subscribe(listener)],
   report: (report) =>
     convex.accountMutation(convexApi.activity.reportReading, report),

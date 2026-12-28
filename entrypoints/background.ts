@@ -49,6 +49,8 @@ export default defineBackground(() => {
       fromHikkaPage(sender) || fromExtensionPage(sender)
         ? accountSession.lendToken(forceRefresh)
         : null,
+    'record-sitting': ({ sitting }) => accountSession.recordSitting(sitting),
+    'clear-history': () => accountSession.clearHistory(),
     login: (_, sender) => accountSession.login(sender.tab?.id),
     logout: () => accountSession.logout(),
     'hikka-viewer': ({ viewerId }, sender) => {
@@ -88,6 +90,7 @@ export default defineBackground(() => {
     pollCompatibility();
     // Also retries a failed upload, which release notifications depend on.
     accountSession.syncTeamPriority().catch(console.error);
+    accountSession.sendHistory().catch(console.error);
   });
   browser.tabs.onRemoved.addListener((tabId) => {
     hikkaContentTabs.delete(tabId);
