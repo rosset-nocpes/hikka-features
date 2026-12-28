@@ -462,6 +462,16 @@
   }
 }
 
+/* The light sweeping along a seek bar's track while it loads. */
+@keyframes seek-loading {
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 250%;
+  }
+}
+
 /* A notification's time left; its end is what dismisses it. */
 @keyframes notification-timer {
   from {

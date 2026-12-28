@@ -190,6 +190,28 @@ export const GROWING_THUMB =
 export const GROWING_TRACK =
   'transition-[height] duration-150 ease-out group-hover:h-2 group-has-focus-visible:h-2 data-dragging:h-2 motion-reduce:transition-none';
 
+/**
+ * Shows late enough that a quick seek or track change doesn't flash it. Under
+ * reduced motion, the whole track pulses instead.
+ */
+const LoadingSweep = ({ loading }: { loading: boolean }) => (
+  <div
+    role="status"
+    aria-label={loading ? 'Завантаження' : undefined}
+    className={cn(
+      'pointer-events-none absolute inset-0 transition-opacity',
+      loading ? 'opacity-100 delay-400 duration-200' : 'opacity-0 duration-150',
+    )}
+  >
+    <div
+      className={cn(
+        'motion-safe:via-foreground motion-reduce:bg-foreground/60 h-full motion-safe:w-2/5 motion-safe:animate-[seek-loading_1.4s_linear_infinite] motion-safe:bg-linear-to-r motion-safe:from-transparent motion-safe:to-transparent motion-reduce:animate-pulse',
+        !loading && '[animation-play-state:paused]!',
+      )}
+    />
+  </div>
+);
+
 /** Classes for a seek bar's place in its toolbar. */
 export interface SeekBarLayout {
   className?: string;
@@ -200,6 +222,8 @@ export interface SeekBarProps extends SeekBarLayout {
   currentTime: number;
   duration: number;
   bufferedTime: number;
+  /** A light sweeps along the track while it's on. */
+  loading?: boolean;
   seek: (time: number) => void;
   /** The thin track of the compact layouts. */
   compact: boolean;
@@ -221,6 +245,7 @@ export const SeekBar = ({
   currentTime,
   duration,
   bufferedTime,
+  loading,
   seek,
   compact: isCompact,
   grows,
@@ -305,6 +330,8 @@ export const SeekBar = ({
               : isCompact
                 ? 'pt-2'
                 : 'pt-4',
+            // Disabled until the length is known, but not dimmed: it's busy.
+            loading && 'data-disabled:opacity-100',
           )}
         >
           <SliderPrimitive.Track
@@ -332,6 +359,7 @@ export const SeekBar = ({
               />
             )}
             <SliderPrimitive.Indicator className="bg-primary absolute h-full" />
+            {loading !== undefined && <LoadingSweep loading={loading} />}
           </SliderPrimitive.Track>
           <SliderPrimitive.Thumb
             className={cn(grows && GROWING_THUMB)}

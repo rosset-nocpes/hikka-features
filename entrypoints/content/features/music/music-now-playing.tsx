@@ -146,7 +146,6 @@ const MusicNowPlaying: FC<Props> = ({
         <PlayButton
           className="bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:hover:bg-foreground/85 mx-1 size-14"
           icon="size-9"
-          ring="-inset-1.5"
         />
         <NextButton className="size-11" icon="size-8" />
         <RepeatButton className="size-9" />

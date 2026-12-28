@@ -44,17 +44,9 @@ interface ButtonProps {
   icon: string;
 }
 
-/**
- * Plays or pauses. A ring turns around it while the audio loads, late
- * enough that a quick seek or track change doesn't flash one.
- */
-export const PlayButton: FC<ButtonProps & { ring?: string }> = ({
-  className,
-  icon,
-  ring = '-inset-0.5',
-}) => {
+/** Plays or pauses; loading shows on the progress (see `MusicProgress`). */
+export const PlayButton: FC<ButtonProps> = ({ className, icon }) => {
   const playing = useMusic((state) => state.playing);
-  const loading = useMusic((state) => state.loading);
   const failed = useMusic((state) => state.failed);
   const toggle = useMusic((state) => state.toggle);
   return (
@@ -62,24 +54,13 @@ export const PlayButton: FC<ButtonProps & { ring?: string }> = ({
       label={
         failed ? 'Спробувати ще раз' : playing ? 'Призупинити' : 'Відтворити'
       }
-      className={cn('relative rounded-full', className)}
+      className={cn('rounded-full', className)}
       onClick={toggle}
     >
       <SwapIcon
         active={playing}
         on={<MaterialSymbolsPauseRounded className={icon} />}
         off={<MaterialSymbolsPlayArrowRounded className={icon} />}
-      />
-      <span
-        role="status"
-        aria-label={loading ? 'Завантаження' : undefined}
-        className={cn(
-          'border-foreground/20 border-t-foreground pointer-events-none absolute rounded-full border-2 transition-opacity',
-          ring,
-          loading
-            ? 'animate-spin opacity-100 delay-400 duration-200'
-            : 'opacity-0 duration-100',
-        )}
       />
     </MediaButton>
   );

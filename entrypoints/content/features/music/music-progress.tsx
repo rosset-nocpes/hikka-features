@@ -27,12 +27,13 @@ interface Props {
 
 /**
  * The track's progress, thicker under the pointer, with the time a click
- * goes to above it. On its own, so the time doesn't render the whole view.
+ * goes to above it, and a light sweeping along it while it loads. On its own, so the time doesn't render the whole view.
  */
 const MusicProgress: FC<Props> = ({ timesBelow = false, className }) => {
   const currentTime = useMusic((state) => state.currentTime);
   const duration = useMusic((state) => state.duration);
   const bufferedTime = useMusic((state) => state.bufferedTime);
+  const loading = useMusic((state) => state.loading);
   const seek = useMusic((state) => state.seek);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const at = hoverTime === null ? undefined : hoverTime / duration;
@@ -80,6 +81,7 @@ const MusicProgress: FC<Props> = ({ timesBelow = false, className }) => {
           currentTime={currentTime}
           duration={duration}
           bufferedTime={bufferedTime}
+          loading={loading}
           seek={seek}
           compact={!timesBelow}
           grows
