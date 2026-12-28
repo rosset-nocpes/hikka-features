@@ -17,7 +17,7 @@ import MaterialSymbolsVolumeDownOutlineRounded from '~icons/material-symbols/vol
 import MaterialSymbolsVolumeOffOutlineRounded from '~icons/material-symbols/volume-off-outline-rounded';
 import MaterialSymbolsVolumeUpOutlineRounded from '~icons/material-symbols/volume-up-outline-rounded';
 
-import { SLIDER_KNOB } from '@/components/media/seek-bar';
+import { GROWING_THUMB, GROWING_TRACK } from '@/components/media/seek-bar';
 import SwapIcon from '@/components/swap-icon';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -191,11 +191,15 @@ interface VolumeSliderProps {
   /** 0 to 1. */
   volume: number;
   onChange: (volume: number) => void;
-  /** Shows the level with a round thumb. */
-  knob?: boolean;
+  /** Thickens under the pointer, as the seek bar's `grows` does. */
+  grows?: boolean;
 }
 
-export const VolumeSlider = ({ volume, onChange, knob }: VolumeSliderProps) => (
+export const VolumeSlider = ({
+  volume,
+  onChange,
+  grows,
+}: VolumeSliderProps) => (
   <SliderPrimitive.Root
     aria-label="Гучність"
     className="relative flex w-full touch-none items-center select-none"
@@ -203,10 +207,17 @@ export const VolumeSlider = ({ volume, onChange, knob }: VolumeSliderProps) => (
     onValueChange={(value) => onChange((value as number) / 100)}
   >
     <SliderPrimitive.Control className="group relative flex h-8 w-full cursor-pointer touch-none items-center outline-hidden select-none data-disabled:opacity-50">
-      <SliderPrimitive.Track className="bg-secondary relative h-1 w-full grow overflow-hidden rounded-full transition-transform duration-100 motion-safe:group-hover:scale-y-150">
+      <SliderPrimitive.Track
+        className={cn(
+          'bg-secondary relative h-1 w-full grow overflow-hidden rounded-full',
+          grows
+            ? GROWING_TRACK
+            : 'transition-transform duration-100 motion-safe:group-hover:scale-y-150',
+        )}
+      >
         <SliderPrimitive.Indicator className="bg-primary absolute h-full" />
       </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb className={cn(knob && SLIDER_KNOB)} />
+      <SliderPrimitive.Thumb className={cn(grows && GROWING_THUMB)} />
     </SliderPrimitive.Control>
   </SliderPrimitive.Root>
 );

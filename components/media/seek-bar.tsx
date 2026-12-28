@@ -182,12 +182,13 @@ const useSliderTooltip = ({
   };
 };
 
-/**
- * A slider's round thumb, for `knob`: out on hover, while dragged and, ringed,
- * on keyboard focus. The slider's root is its `group`.
- */
-export const SLIDER_KNOB =
-  'bg-primary has-focus-visible:ring-ring/60 size-3 rounded-full opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 has-focus-visible:opacity-100 has-focus-visible:ring-3 data-dragging:opacity-100 [@media(hover:none)]:opacity-100';
+/** For a slider that `grows`: its thumb, which only the keyboard's focus shows. */
+export const GROWING_THUMB =
+  'has-focus-visible:ring-ring/60 size-2 rounded-full has-focus-visible:ring-3';
+
+/** And its track, thicker under the pointer, dragged or focused. */
+export const GROWING_TRACK =
+  'transition-[height] duration-150 ease-out group-hover:h-2 group-has-focus-visible:h-2 data-dragging:h-2 motion-reduce:transition-none';
 
 /** Classes for a seek bar's place in its toolbar. */
 export interface SeekBarLayout {
@@ -202,8 +203,6 @@ export interface SeekBarProps extends SeekBarLayout {
   seek: (time: number) => void;
   /** The thin track of the compact layouts. */
   compact: boolean;
-  /** Shows where it is with a round thumb. */
-  knob?: boolean;
   /** Thickens under the pointer, within a strip that keeps its height. */
   grows?: boolean;
   /**
@@ -224,7 +223,6 @@ export const SeekBar = ({
   bufferedTime,
   seek,
   compact: isCompact,
-  knob,
   grows,
   onHover,
   overlay = null,
@@ -302,21 +300,18 @@ export const SeekBar = ({
         <SliderPrimitive.Control
           className={cn(
             'relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col',
-            // Even around the track, which the thumb is centred on.
             grows
               ? 'h-4.5 [@media(hover:none)]:h-6'
-              : knob
-                ? 'py-2 [@media(hover:none)]:py-2.5'
-                : isCompact
-                  ? 'pt-2'
-                  : 'pt-4',
+              : isCompact
+                ? 'pt-2'
+                : 'pt-4',
           )}
         >
           <SliderPrimitive.Track
             className={cn(
               'border-shadow bg-secondary relative w-full grow overflow-hidden rounded-full',
               grows
-                ? 'transition-[height] duration-150 ease-out group-hover:h-1.5 group-has-focus-visible:h-1.5 data-dragging:h-1.5 motion-reduce:transition-none'
+                ? GROWING_TRACK
                 : 'transition-transform duration-100 motion-safe:group-hover:scale-y-150',
               isCompact ? 'h-0.5' : 'h-1',
             )}
@@ -334,11 +329,7 @@ export const SeekBar = ({
             <SliderPrimitive.Indicator className="bg-primary absolute h-full" />
           </SliderPrimitive.Track>
           <SliderPrimitive.Thumb
-            className={cn(
-              knob && SLIDER_KNOB,
-              grows &&
-                'has-focus-visible:ring-ring/60 size-2 rounded-full has-focus-visible:ring-3',
-            )}
+            className={cn(grows && GROWING_THUMB)}
             getAriaLabel={() => 'Час відтворення'}
             getAriaValueText={(_, percent) =>
               `${formatTime((percent / 100) * duration)} з ${formatTime(duration)}`

@@ -1,12 +1,11 @@
-import { type FC, type Ref, useState } from 'react';
+import type { FC, Ref } from 'react';
+
 import MaterialSymbolsCloseRounded from '~icons/material-symbols/close-rounded';
 import MaterialSymbolsLibraryMusicRounded from '~icons/material-symbols/library-music-rounded';
 import MaterialSymbolsOpenInFullRounded from '~icons/material-symbols/open-in-full-rounded';
 
 import { FadeImage } from '@/components/fade-image';
 import { MediaButton } from '@/components/media/controls';
-import { SeekBar } from '@/components/media/seek-bar';
-import { formatTime } from '@/utils/time';
 
 import LikeButton from './like-button';
 import {
@@ -18,6 +17,7 @@ import {
   PreviousButton,
   trackDetails,
 } from './music-controls';
+import MusicProgress, { BEHIND_TIMES } from './music-progress';
 import { useMusic } from './use-music';
 
 interface Props extends NowPlayingProps {
@@ -40,14 +40,13 @@ const MusicBar: FC<Props> = ({
   const setExpanded = useMusic((state) => state.setExpanded);
 
   return (
-    <div className="group/bar @container flex w-[min(calc(100vw-1rem),420px)] flex-col">
-      {/* Steps back for the times while the pointer is on the progress, just
-          late enough not to blink as it crosses it on its way to a button. */}
+    <div className="group/view @container flex w-[min(calc(100vw-1rem),420px)] flex-col">
       <div
         className={cn(
-          'flex items-center gap-1 p-2 pb-0 transition-[opacity,filter] duration-150 ease-out',
-          'group-has-data-scrubbing/bar:opacity-25 group-has-data-scrubbing/bar:delay-75 motion-safe:group-has-data-scrubbing/bar:blur-xs',
-          'group-has-[[data-slot=progress]_:focus-visible]/bar:opacity-25 motion-safe:group-has-[[data-slot=progress]_:focus-visible]/bar:blur-xs',
+          'flex items-center gap-1 p-2 pb-0',
+          BEHIND_TIMES,
+          // The keyboard's focus brings the times out here too.
+          'group-has-[[data-slot=progress]_:focus-visible]/view:opacity-25 motion-safe:group-has-[[data-slot=progress]_:focus-visible]/view:blur-xs',
         )}
       >
         <button
@@ -96,73 +95,7 @@ const MusicBar: FC<Props> = ({
           <MaterialSymbolsCloseRounded className="size-5" />
         </MediaButton>
       </div>
-      <Progress />
-    </div>
-  );
-};
-
-/** How near an end, of the bar's length, the pointer's time covers its label. */
-const NEAR_END = 0.16;
-
-/**
- * The progress along the bar's bottom edge. Over it, the times take the
- * bar's place: played, left and, following the pointer, where a click goes.
- * On its own, so the time doesn't render the whole bar.
- */
-const Progress = () => {
-  const currentTime = useMusic((state) => state.currentTime);
-  const duration = useMusic((state) => state.duration);
-  const bufferedTime = useMusic((state) => state.bufferedTime);
-  const seek = useMusic((state) => state.seek);
-  const [hoverTime, setHoverTime] = useState<number | null>(null);
-  const at = hoverTime === null ? undefined : hoverTime / duration;
-
-  return (
-    <div
-      data-slot="progress"
-      data-scrubbing={hoverTime === null ? undefined : ''}
-      className="group/progress relative px-3"
-    >
-      {/* The slider says its time itself. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-3 bottom-full -mb-0.5 flex justify-between text-xs leading-4 font-medium tabular-nums opacity-0 transition-opacity duration-150 ease-out group-has-focus-visible/progress:opacity-100 group-data-scrubbing/progress:opacity-100 group-data-scrubbing/progress:delay-75"
-      >
-        <span
-          className={cn(
-            'transition-opacity duration-100',
-            at !== undefined && at < NEAR_END && 'opacity-0',
-          )}
-        >
-          {formatTime(currentTime)}
-        </span>
-        <span
-          className={cn(
-            'transition-opacity duration-100',
-            at !== undefined && at > 1 - NEAR_END && 'opacity-0',
-          )}
-        >
-          −{formatTime(Math.max(0, duration - currentTime))}
-        </span>
-        {at !== undefined && (
-          <span
-            className="text-primary absolute -translate-x-1/2 font-semibold"
-            style={{ left: `clamp(1rem, ${at * 100}%, 100% - 1rem)` }}
-          >
-            {formatTime(hoverTime!)}
-          </span>
-        )}
-      </div>
-      <SeekBar
-        currentTime={currentTime}
-        duration={duration}
-        bufferedTime={bufferedTime}
-        seek={seek}
-        compact
-        grows
-        onHover={setHoverTime}
-        trackClassName="pb-0"
-      />
+      <MusicProgress className="px-3" />
     </div>
   );
 };

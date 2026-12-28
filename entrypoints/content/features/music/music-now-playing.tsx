@@ -11,11 +11,9 @@ import {
   VolumeIcon,
   VolumeSlider,
 } from '@/components/media/controls';
-import { SeekBar } from '@/components/media/seek-bar';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/tooltip';
 import { onHikkaLinkClick } from '@/utils/hikka-router';
-import { formatTime } from '@/utils/time';
 
 import LikeButton from './like-button';
 import {
@@ -29,6 +27,7 @@ import {
   ShuffleButton,
   trackDetails,
 } from './music-controls';
+import MusicProgress, { BEHIND_TIMES } from './music-progress';
 import MusicQueue from './music-queue';
 import SongLink from './song-link';
 import { useMusic } from './use-music';
@@ -58,7 +57,7 @@ const MusicNowPlaying: FC<Props> = ({
   const queueShown = showQueue && hasQueue;
 
   return (
-    <div className="flex w-[min(calc(100vw-1rem),340px)] flex-col px-4 pt-1.5 pb-3">
+    <div className="group/view flex w-[min(calc(100vw-1rem),340px)] flex-col px-4 pt-1.5 pb-3">
       <div className="-mx-2.5 flex items-center justify-between">
         <Button
           ref={collapseRef}
@@ -104,7 +103,9 @@ const MusicNowPlaying: FC<Props> = ({
         </AnimatePresence>
       </div>
 
-      <div className="mt-4 flex min-h-15 items-center gap-1">
+      <div
+        className={cn('mt-4 flex min-h-15 items-center gap-1', BEHIND_TIMES)}
+      >
         <div className="mr-1 grid min-w-0 flex-1">
           <Hint label={track.title}>
             <span className="truncate text-base leading-6 font-semibold">
@@ -137,7 +138,7 @@ const MusicNowPlaying: FC<Props> = ({
         <LikeButton song={track} release={release} tooltip />
       </div>
 
-      <Scrubber />
+      <MusicProgress timesBelow className="mt-2" />
 
       <div className="mt-1 flex items-center justify-between">
         <ShuffleButton className="size-9" />
@@ -196,35 +197,6 @@ const Cover: FC<{ art?: string }> = ({ art }) => {
   );
 };
 
-/** On its own, so the time doesn't render the whole player. */
-const Scrubber = () => {
-  const currentTime = useMusic((state) => state.currentTime);
-  const duration = useMusic((state) => state.duration);
-  const bufferedTime = useMusic((state) => state.bufferedTime);
-  const seek = useMusic((state) => state.seek);
-  return (
-    <div className="mt-2">
-      <SeekBar
-        currentTime={currentTime}
-        duration={duration}
-        bufferedTime={bufferedTime}
-        seek={seek}
-        compact={false}
-        knob
-        trackClassName="pb-0"
-      />
-      <div className="text-muted-foreground flex justify-between text-xs leading-4 tabular-nums">
-        <span>{formatTime(currentTime)}</span>
-        <span>
-          {duration
-            ? `−${formatTime(Math.max(0, duration - currentTime))}`
-            : '--:--'}
-        </span>
-      </div>
-    </div>
-  );
-};
-
 const Volume = () => {
   const volume = useMusic((state) => state.volume);
   const muted = useMusic((state) => state.muted);
@@ -242,7 +214,7 @@ const Volume = () => {
       </MediaButton>
       {/* In the text's colour: the accent is the track's progress. */}
       <div className="min-w-0 flex-1 [--primary:var(--foreground)]">
-        <VolumeSlider volume={silent ? 0 : volume} onChange={setVolume} knob />
+        <VolumeSlider volume={silent ? 0 : volume} onChange={setVolume} grows />
       </div>
     </>
   );
