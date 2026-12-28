@@ -25,7 +25,9 @@ const MARGIN = 16;
 const HEADER_HEIGHT = 64;
 /** hikka's bottom navigation on phones; hidden, so 0 high, on wider screens. */
 const TAB_BAR = 'nav[class*="--tab-bar-height"]';
-/** Between cards that share a corner. */
+/** hikka's floating action bar, which sticks above the bottom edge. */
+const ACTION_BAR = '.sticky[class*="bottom-[calc(var(--tab-bar-height"]';
+/** Between cards that share a corner, and between a card and the action bar. */
 const STACK_GAP = 8;
 /** Movement before a press on a handle turns into a drag. */
 const DRAG_THRESHOLD = 4;
@@ -44,6 +46,8 @@ interface StackedCard {
   corner: FloatingCorner;
   height: number;
   order: number;
+  /** How far it's raised to clear the action bar. */
+  lift: number;
 }
 
 /**
@@ -60,17 +64,22 @@ const setStacked = (id: string, card: StackedCard | undefined) =>
     return next;
   }, true);
 
-/** How far from its corner `id` sits: past the cards below it in order. */
-const stackOffset = (cards: Record<string, StackedCard>, id: string) => {
+/**
+ * How far from its corner `id` sits: past the cards below it in order. It's
+ * raised at least as much as they are.
+ */
+const stackBelow = (cards: Record<string, StackedCard>, id: string) => {
   const own = cards[id];
-  if (!own) return 0;
   let offset = 0;
+  let lift = 0;
+  if (!own) return { offset, lift };
   for (const [other, card] of Object.entries(cards)) {
     if (other !== id && card.corner === own.corner && card.order < own.order) {
       offset += card.height + STACK_GAP;
+      lift = Math.max(lift, card.lift);
     }
   }
-  return offset;
+  return { offset, lift };
 };
 
 export const reducedMotion = () =>
@@ -119,6 +128,35 @@ const cornerPoint = (
   };
 };
 
+/**
+ * How far to raise a card resting at `point`, already raised by `lift`, so it
+ * sits above hikka's action bar instead of touching it. The bar's live box
+ * counts: at the end of a page it scrolls up and out of the card's way.
+ */
+const liftOverActionBar = (
+  { x, y }: Point,
+  width: number,
+  height: number,
+  lift: number,
+) => {
+  for (const bar of document.querySelectorAll(ACTION_BAR)) {
+    const box = bar.getBoundingClientRect();
+    const top = y - lift;
+    if (
+      box.height > 0 &&
+      box.left < x + width + STACK_GAP &&
+      box.right > x - STACK_GAP &&
+      box.top < top + height + STACK_GAP &&
+      box.bottom > top - STACK_GAP &&
+      // Near the top of a page, phones fade it out in place.
+      getComputedStyle(bar).pointerEvents !== 'none'
+    ) {
+      lift = y + height + STACK_GAP - box.top;
+    }
+  }
+  return Math.min(lift, y - bounds(width, height).minY);
+};
+
 const nearestCorner = (
   point: Point,
   width: number,
@@ -150,35 +188,39 @@ export const useFloatingCard = (
   { floating, corner, order, layoutKey }: FloatingCardOptions,
 ) => {
   const id = useId();
-  const position = useRef<Point>({ x: 0, y: 0 });
+  // Where the card is, `lift` pixels above `point`.
+  const position = useRef({ point: { x: 0, y: 0 }, lift: 0 });
 
+  // The lift is apart from the position, as `top`: it glides even while the
+  // card tracks its corner at once, e.g. as it changes size.
   const place = useCallback(
-    (point: Point, animate = false) => {
+    (point: Point, lift: number, glides: 'both' | 'lift' | 'none') => {
       const card = cardRef.current;
       if (!card) return;
-      position.current = point;
-      card.style.transition =
-        animate && !reducedMotion()
-          ? `translate ${FLOATING_DURATION_MS}ms ${FLOATING_EASE}`
-          : '';
+      position.current = { point, lift };
+      const duration = (on: boolean) =>
+        `${on && !reducedMotion() ? FLOATING_DURATION_MS : 0}ms ${FLOATING_EASE}`;
+      card.style.transition = `translate ${duration(glides === 'both')}, top ${duration(glides !== 'none')}`;
       card.style.translate = `${point.x}px ${point.y}px`;
+      card.style.top = `${-lift}px`;
     },
     [cardRef],
   );
 
   const placeInCorner = useCallback(
-    (animate = false) => {
+    (glides: 'both' | 'lift' | 'none' = 'lift') => {
       const card = cardRef.current;
       if (!card || 'dragging' in card.dataset) return;
-      place(
-        cornerPoint(
-          corner.get(),
-          card.offsetWidth,
-          card.offsetHeight,
-          stackOffset(useFloatingStack.getState(), id),
-        ),
-        animate,
-      );
+      const { offsetWidth: width, offsetHeight: height } = card;
+      const below = stackBelow(useFloatingStack.getState(), id);
+      const point = cornerPoint(corner.get(), width, height, below.offset);
+      const lift = corner.get().startsWith('bottom')
+        ? liftOverActionBar(point, width, height, below.lift)
+        : 0;
+      place(point, lift, glides);
+      const stacked = useFloatingStack.getState()[id];
+      if (stacked && stacked.lift !== lift)
+        setStacked(id, { ...stacked, lift });
     },
     [cardRef, corner, id, place],
   );
@@ -189,6 +231,7 @@ export const useFloatingCard = (
     if (!card) return;
     if (!floating) {
       card.style.translate = '';
+      card.style.top = '';
       card.style.transition = '';
       return;
     }
@@ -198,17 +241,19 @@ export const useFloatingCard = (
         corner: corner.get(),
         height: card.offsetHeight,
         order,
+        lift: position.current.lift,
       });
     register();
-    placeInCorner();
+    placeInCorner('none');
 
     // Cards sharing the corner move along as others come, go or resize.
-    let offset = stackOffset(useFloatingStack.getState(), id);
+    let below = stackBelow(useFloatingStack.getState(), id);
     const unsubscribe = useFloatingStack.subscribe((cards) => {
-      const next = stackOffset(cards, id);
-      if (next === offset) return;
-      offset = next;
-      placeInCorner(true);
+      const next = stackBelow(cards, id);
+      const moved = next.offset !== below.offset;
+      if (!moved && next.lift === below.lift) return;
+      below = next;
+      placeInCorner(moved ? 'both' : 'lift');
     });
     const resizeObserver = new ResizeObserver(() => {
       if (useFloatingStack.getState()[id]?.height === card.offsetHeight) return;
@@ -218,7 +263,27 @@ export const useFloatingCard = (
     resizeObserver.observe(card);
     const handleResize = () => placeInCorner();
     window.addEventListener('resize', handleResize);
+
+    // The action bar comes and goes with the page, and moves or hides as it
+    // scrolls. Once a frame at most: the page changes a lot while it renders.
+    let frame = 0;
+    const followActionBar = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        placeInCorner();
+      });
+    };
+    const pageObserver = new MutationObserver(followActionBar);
+    pageObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['class'],
+    });
+    window.addEventListener('scroll', followActionBar, { passive: true });
     return () => {
+      cancelAnimationFrame(frame);
+      pageObserver.disconnect();
+      window.removeEventListener('scroll', followActionBar);
       window.removeEventListener('resize', handleResize);
       resizeObserver.disconnect();
       unsubscribe();
@@ -243,7 +308,8 @@ export const useFloatingCard = (
       const { offsetWidth: width, offsetHeight: height } = card;
       const { minX, maxX, minY, maxY } = bounds(width, height);
       const start = { x: event.clientX, y: event.clientY };
-      const origin = position.current;
+      const { point: rest, lift } = position.current;
+      const origin = { x: rest.x, y: rest.y - lift };
       const samples: (Point & { t: number })[] = [];
       let dragging = false;
       let frame = 0;
@@ -266,7 +332,7 @@ export const useFloatingCard = (
           samples.shift();
         }
         cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => place(point));
+        frame = requestAnimationFrame(() => place(point, 0, 'none'));
       };
 
       const handleEnd = () => {
@@ -291,11 +357,11 @@ export const useFloatingCard = (
               }
             : last;
 
-        position.current = last;
+        place(last, 0, 'none');
         corner.set(nearestCorner(landing, width, height));
         const stacked = useFloatingStack.getState()[id];
         if (stacked) setStacked(id, { ...stacked, corner: corner.get() });
-        placeInCorner(true);
+        placeInCorner('both');
       };
 
       handle.addEventListener('pointermove', handleMove);

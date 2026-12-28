@@ -85,7 +85,7 @@ const MusicNowPlaying: FC<Props> = ({
 
       {/* A square that gives way on a short screen, so the controls fit; on a
           phone, over hikka's bottom navigation, whose height is its variable. */}
-      <div className="relative mt-1.5 h-[clamp(8rem,min(100vw-3rem,100dvh-23rem-var(--below,0px)),308px)] max-md:[--below:var(--tab-bar-height,0px)]">
+      <div className="relative mt-1.5 h-[clamp(7rem,min(100vw-3rem,100dvh-24rem-var(--below,0px)),308px)] max-md:[--below:var(--tab-bar-height,0px)]">
         <AnimatePresence initial={false}>
           {queueShown ? (
             <motion.div
