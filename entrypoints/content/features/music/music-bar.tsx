@@ -54,10 +54,10 @@ const MusicBar: FC<Props> = ({
           type="button"
           aria-expanded={false}
           aria-label={`Розгорнути програвач: «${track.title}»`}
-          className="group/expand focus-visible:ring-ring mr-1 flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2"
+          className="group/expand focus-visible:ring-ring mr-1 flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2"
           onClick={() => setExpanded(true)}
         >
-          <span className="bg-muted border-overlay relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+          <span className="bg-muted border-overlay relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md">
             {!art && (
               <MaterialSymbolsLibraryMusicRounded className="text-muted-foreground size-5" />
             )}
@@ -67,7 +67,7 @@ const MusicBar: FC<Props> = ({
             </span>
           </span>
           <span className="grid min-w-0 flex-1 gap-0.5">
-            <span className="truncate text-sm leading-5 font-semibold">
+            <span className="truncate text-sm leading-5 font-medium">
               {track.title}
             </span>
             <span
@@ -95,7 +95,7 @@ const MusicBar: FC<Props> = ({
           <MaterialSymbolsCloseRounded className="size-5" />
         </MediaButton>
       </div>
-      <MusicProgress className="px-3" />
+      <MusicProgress className="px-2" />
     </div>
   );
 };

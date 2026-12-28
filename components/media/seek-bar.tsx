@@ -317,7 +317,12 @@ export const SeekBar = ({
             )}
           >
             <div
-              className="bg-secondary-foreground/30 absolute h-full"
+              className={cn(
+                'absolute h-full',
+                grows
+                  ? 'bg-secondary-foreground/15'
+                  : 'bg-secondary-foreground/30',
+              )}
               style={{ width: `${bufferedPercent}%` }}
             />
             {showTooltip && (

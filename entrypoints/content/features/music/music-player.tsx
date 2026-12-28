@@ -81,6 +81,7 @@ const NO_DRAG = '[data-no-drag], [data-orientation]:has(input[type="range"])';
  */
 const ON_COVER = {
   '--muted': 'color-mix(in oklab, var(--foreground) 14%, transparent)',
+  '--secondary': 'var(--muted)',
   '--muted-foreground':
     'color-mix(in oklab, var(--foreground) 70%, transparent)',
 } as CSSProperties;
@@ -132,12 +133,12 @@ const MusicCard = () => {
       aria-label="Музика"
       style={ON_COVER}
       className={cn(
-        // The video's floating card: its glass, corners and shadow. The view
+        // hikka's own floating bars: their glass, edge and corners. The view
         // inside keeps its size while the card grows or shrinks to it, from
         // the bottom, where both have their controls.
-        'player-glass text-foreground pointer-events-auto fixed top-0 left-0 z-30 flex touch-none flex-col items-center justify-end overflow-hidden rounded-[min(calc(var(--radius)+9px),var(--radius)*100)] border shadow-2xl select-none data-dragging:cursor-grabbing data-dragging:**:cursor-grabbing',
+        'surface-glass border-border text-foreground pointer-events-auto fixed top-0 left-0 z-30 flex touch-none flex-col items-center justify-end overflow-hidden rounded-lg border shadow-lg select-none data-dragging:cursor-grabbing data-dragging:**:cursor-grabbing',
         // Without the blur, solid, as the player's menus turn.
-        disableBlur && 'bg-background! backdrop-filter-none',
+        disableBlur && 'bg-card! backdrop-filter-none',
       )}
       onPointerDown={onPointerDown}
       onKeyDown={(event) => {
@@ -146,11 +147,15 @@ const MusicCard = () => {
         useMusic.getState().setExpanded(false);
       }}
     >
-      {/* The cover's colours, washed over the glass behind everything. */}
+      {/* The cover's colours, washed over the full player's glass; the bar
+          stays as plain as hikka's own. */}
       {!disableBlur && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden opacity-30 dark:opacity-40"
+          className={cn(
+            'pointer-events-none absolute inset-0 -z-10 overflow-hidden transition-opacity duration-300 ease-out',
+            expanded ? 'opacity-30' : 'opacity-0',
+          )}
         >
           <div className="absolute inset-0 scale-150 blur-3xl saturate-150 dark:brightness-75">
             <FadeImage src={art} loading="eager" />
