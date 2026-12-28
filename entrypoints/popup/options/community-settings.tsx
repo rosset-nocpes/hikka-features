@@ -7,6 +7,7 @@ import FeatureSwitch from '../_base/feature-switch';
 import SettingsGroup from '../_base/settings-group';
 import SettingsPage from '../_base/settings-page';
 import ActivitySettings from './activity-settings';
+import HistorySettings from './history-settings';
 import UserOptions from './user-options';
 
 const CommunitySettings = () => {
@@ -39,6 +40,8 @@ const CommunitySettings = () => {
           />
         )}
       </SettingsGroup>
+
+      {signedIn && <HistorySettings />}
 
       <SettingsGroup title="Команди">
         {signedIn && (

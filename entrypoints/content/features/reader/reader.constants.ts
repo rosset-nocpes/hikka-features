@@ -139,3 +139,6 @@ export const PAN_DRAG_THRESHOLD = 4;
 
 /** How much of the viewport an opened image fills at most. */
 export const VIEWPORT_FILL = 0.9;
+
+/** Without a touch, key or scroll this long, nobody is reading any more. */
+export const READING_IDLE_MS = 5 * 60_000;

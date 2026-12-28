@@ -289,6 +289,52 @@ export const convexApi = {
       'friends:refresh',
     ),
   },
+  history: {
+    clear: makeFunctionReference<'mutation', Record<string, never>, null>(
+      'history:clear',
+    ),
+    record: makeFunctionReference<
+      'mutation',
+      {
+        sittings: {
+          key: string;
+          startedAt: number;
+          utcOffset: number;
+          seconds: number;
+          subject:
+            | {
+                type: 'anime';
+                slug: string;
+                episode: number;
+                team?: {
+                  key: string;
+                  title: string;
+                };
+                translationType: 'dub' | 'sub' | 'unknown';
+                provider: string;
+              }
+            | {
+                type: 'manga' | 'novel';
+                slug: string;
+                chapter: number;
+                volume?: number;
+              }
+            | {
+                type: 'song';
+                animeSlug: string;
+                ostType: 'opening' | 'ending';
+                index: number;
+                title: string;
+                author?: string;
+              };
+          finished?: boolean;
+          skipped?: number;
+          companions?: string[];
+        }[];
+      },
+      null
+    >('history:record'),
+  },
   musicFavorites: {
     add: makeFunctionReference<
       'mutation',

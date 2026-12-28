@@ -91,6 +91,13 @@ export type WatchRoomFriend = Returns<'watchRooms', 'friends'>[number];
  */
 export type FriendActivity = Returns<'activity', 'friends'>[number];
 
+/**
+ * An episode, chapter or song in one go, for the user's recap: `key` names
+ * it, so a later report of it replaces the last; `utcOffset` is in minutes;
+ * `seconds` really played or read.
+ */
+export type Sitting = Args<'history', 'record'>['sittings'][number];
+
 /** The teams that dubbed or subtitled an anime, most trusted first. */
 export type AnimeFandub = Returns<'fandub', 'forAnime'>;
 export type TeamSummary = AnimeFandub['teams'][number]['team'];

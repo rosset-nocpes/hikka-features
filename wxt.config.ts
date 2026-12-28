@@ -103,7 +103,7 @@ export default defineConfig({
         gecko: {
           id: 'extension@hikka-features.pp.ua',
           data_collection_permissions: {
-            required: ['none'],
+            required: ['websiteActivity'],
           },
         },
       },

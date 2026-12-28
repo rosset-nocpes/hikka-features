@@ -16,13 +16,14 @@ import {
 } from '@/constants/account';
 import { type FavoriteTeam, useSettings } from '@/hooks/use-settings';
 
-import type { ConvexWatchTeam } from './convex-api';
+import type { ConvexWatchTeam, Sitting } from './convex-api';
 import type { BackgroundMessage } from './messaging';
 
 import { convexApi } from './convex-api';
 import { CONVEX_SITE_URL, convex } from './convex-client';
 import { favoriteTeamOf, findFavorite } from './favorite-team';
 import { getHikkaViewerId } from './hikka-viewer';
+import { HistoryOutbox } from './history-outbox';
 import { loginState } from './login-state';
 import { syncTeamPriority } from './team-priority-sync';
 
@@ -186,6 +187,10 @@ async function loadedSettings() {
 class AccountSession {
   private accessToken?: { value: string; expiresAt: number };
   private refreshing?: Promise<string>;
+
+  private readonly history = new HistoryOutbox((sittings) =>
+    this.mutation(convexApi.history.record, { sittings }),
+  );
 
   private loginQueue = Promise.resolve();
   private starting?: Promise<void>;
@@ -353,7 +358,27 @@ class AccountSession {
     await Promise.all([
       this.syncFavorites().catch(console.error),
       this.syncTeamPriority().catch(console.error),
+      this.sendHistory().catch(console.error),
     ]);
+  }
+
+  /** Keeps a sitting for the user's recap, sent now or later; guests have none. */
+  async recordSitting(sitting: Sitting) {
+    const { convexSession, userData } = await loadedSettings();
+    if (!convexSession || !userData) return;
+    await this.history.add(userData.hikkaId, sitting);
+    await this.history.send(userData.hikkaId).catch(console.error);
+  }
+
+  /** Sends the sittings that couldn't be sent before. */
+  async sendHistory() {
+    const { convexSession, userData } = await loadedSettings();
+    if (convexSession && userData) await this.history.send(userData.hikkaId);
+  }
+
+  async clearHistory() {
+    await this.history.clear();
+    await this.mutation(convexApi.history.clear, {});
   }
 
   async syncTeamPriority() {

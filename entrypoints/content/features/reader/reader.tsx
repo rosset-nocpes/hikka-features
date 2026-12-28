@@ -18,6 +18,7 @@ import useWakeLock from './hooks/use-wake-lock';
 import { isOthersKey } from './keyboard';
 import { MANGA_BACKGROUNDS, TAP_TURN_ZONE } from './reader.constants';
 import { MangaReadingMode, ReaderType } from './reader.enums';
+import { readingRecorder } from './reading-recorder';
 
 const readerUi = new ModalUi({
   name: 'reader-ui',
@@ -28,6 +29,7 @@ const readerUi = new ModalUi({
     container.classList.add('h-full');
     Fonts.injectAllFonts();
     readingReporter.start();
+    readingRecorder.start();
   },
   render: (container) => (
     <SidebarProvider className="h-full w-full">
@@ -39,6 +41,7 @@ const readerUi = new ModalUi({
   ),
   onRemove: () => {
     readingReporter.stop();
+    readingRecorder.stop();
     const { settings, toggleFullscreen } = useReader.getState();
     if (settings.fullscreen) toggleFullscreen();
     document.body.classList.remove('h-full', 'overflow-hidden');
