@@ -18,6 +18,12 @@ import {
   trackDetails,
 } from './music-controls';
 import MusicProgress, { BEHIND_TIMES } from './music-progress';
+import {
+  BarVolume,
+  useVolumeHint,
+  useVolumeShown,
+  VolumeHint,
+} from './music-volume';
 import { useMusic } from './use-music';
 
 interface Props extends NowPlayingProps {
@@ -38,6 +44,8 @@ const MusicBar: FC<Props> = ({
   const failed = useMusic((state) => state.failed);
   const hasQueue = useMusic((state) => state.queue.length > 1);
   const setExpanded = useMusic((state) => state.setExpanded);
+  const volumeShown = useVolumeShown();
+  const hint = useVolumeHint() && !failed;
 
   return (
     <div className="group/view @container flex w-[min(calc(100vw-1rem),420px)] flex-col">
@@ -70,13 +78,18 @@ const MusicBar: FC<Props> = ({
             <span className="truncate text-sm leading-5 font-medium">
               {track.title}
             </span>
-            <span
-              className={cn(
-                'text-muted-foreground truncate text-xs leading-4',
-                failed && FAILED_TEXT,
-              )}
-            >
-              {failed ? LOAD_FAILED : trackDetails(track, performer)}
+            {/* The hint takes the details' place under a mouse. */}
+            <span className="relative grid">
+              <span
+                className={cn(
+                  'text-muted-foreground truncate text-xs leading-4 transition-opacity duration-150 ease-out',
+                  failed && FAILED_TEXT,
+                  hint && 'group-hover/view:opacity-0',
+                )}
+              >
+                {failed ? LOAD_FAILED : trackDetails(track, performer)}
+              </span>
+              {hint && <VolumeHint className="absolute inset-0" />}
             </span>
           </span>
         </button>
@@ -95,7 +108,15 @@ const MusicBar: FC<Props> = ({
           <MaterialSymbolsCloseRounded className="size-5" />
         </MediaButton>
       </div>
-      <MusicProgress className="px-2" />
+      <div className="relative">
+        <MusicProgress
+          className={cn(
+            'px-2 transition-opacity duration-150 ease-out',
+            volumeShown && 'opacity-0',
+          )}
+        />
+        <BarVolume />
+      </div>
     </div>
   );
 };

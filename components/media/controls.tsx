@@ -193,12 +193,15 @@ interface VolumeSliderProps {
   onChange: (volume: number) => void;
   /** Thickens under the pointer, as the seek bar's `grows` does. */
   grows?: boolean;
+  /** Stays thick, e.g. while something else moves it. */
+  held?: boolean;
 }
 
 export const VolumeSlider = ({
   volume,
   onChange,
   grows,
+  held,
 }: VolumeSliderProps) => (
   <SliderPrimitive.Root
     aria-label="Гучність"
@@ -213,6 +216,7 @@ export const VolumeSlider = ({
           grows
             ? GROWING_TRACK
             : 'transition-transform duration-100 motion-safe:group-hover:scale-y-150',
+          held && 'h-2',
         )}
       >
         <SliderPrimitive.Indicator className="bg-primary absolute h-full" />

@@ -6,11 +6,7 @@ import MaterialSymbolsLibraryMusicRounded from '~icons/material-symbols/library-
 import MaterialSymbolsQueueMusicRounded from '~icons/material-symbols/queue-music-rounded';
 
 import { FadeImage } from '@/components/fade-image';
-import {
-  MediaButton,
-  VolumeIcon,
-  VolumeSlider,
-} from '@/components/media/controls';
+import { MediaButton } from '@/components/media/controls';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/tooltip';
 import { onHikkaLinkClick } from '@/utils/hikka-router';
@@ -29,6 +25,7 @@ import {
 } from './music-controls';
 import MusicProgress, { BEHIND_TIMES } from './music-progress';
 import MusicQueue from './music-queue';
+import { VolumeControl } from './music-volume';
 import SongLink from './song-link';
 import { useMusic } from './use-music';
 
@@ -152,7 +149,7 @@ const MusicNowPlaying: FC<Props> = ({
       </div>
 
       <div className="mt-3 flex items-center gap-1">
-        <Volume />
+        <VolumeControl />
         {hasQueue && (
           <MediaButton
             label={queueShown ? 'Показати обкладинку' : 'Показати чергу'}
@@ -193,29 +190,6 @@ const Cover: FC<{ art?: string }> = ({ art }) => {
       )}
       <FadeImage src={art} loading="eager" />
     </div>
-  );
-};
-
-const Volume = () => {
-  const volume = useMusic((state) => state.volume);
-  const muted = useMusic((state) => state.muted);
-  const setVolume = useMusic((state) => state.setVolume);
-  const toggleMute = useMusic((state) => state.toggleMute);
-  const silent = muted || volume === 0;
-  return (
-    <>
-      <MediaButton
-        label={silent ? 'Увімкнути звук' : 'Вимкнути звук'}
-        className="text-muted-foreground -ml-1.5"
-        onClick={toggleMute}
-      >
-        <VolumeIcon silent={silent} volume={volume} />
-      </MediaButton>
-      {/* In the text's colour: the accent is the track's progress. */}
-      <div className="min-w-0 flex-1 [--primary:var(--foreground)]">
-        <VolumeSlider volume={silent ? 0 : volume} onChange={setVolume} grows />
-      </div>
-    </>
   );
 };
 

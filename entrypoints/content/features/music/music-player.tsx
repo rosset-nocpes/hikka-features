@@ -17,6 +17,7 @@ import { ModalUi } from '../../core/base-feature';
 import { type MusicTrack, performerOf } from './animethemes';
 import MusicBar from './music-bar';
 import MusicNowPlaying from './music-now-playing';
+import { useScrollVolume, VolumeStatus } from './music-volume';
 import {
   currentTrack,
   musicCorner,
@@ -123,6 +124,7 @@ const MusicCard = () => {
   }, []);
 
   const toggleRef = useViewChange(cardRef, expanded);
+  const onVolumeKey = useScrollVolume(cardRef);
 
   if (!track) return null;
   const nowPlaying = { track, art, performer, release, onClose: closeMusic };
@@ -142,6 +144,7 @@ const MusicCard = () => {
       )}
       onPointerDown={onPointerDown}
       onKeyDown={(event) => {
+        onVolumeKey(event);
         if (event.key !== 'Escape' || !expanded) return;
         event.stopPropagation();
         useMusic.getState().setExpanded(false);
@@ -175,6 +178,7 @@ const MusicCard = () => {
           <MusicBar {...nowPlaying} expandRef={toggleRef} />
         )}
       </motion.div>
+      <VolumeStatus />
     </section>
   );
 };
