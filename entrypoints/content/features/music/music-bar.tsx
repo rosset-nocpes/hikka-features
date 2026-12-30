@@ -6,6 +6,7 @@ import MaterialSymbolsOpenInFullRounded from '~icons/material-symbols/open-in-fu
 
 import { FadeImage } from '@/components/fade-image';
 import { MediaButton } from '@/components/media/controls';
+import { BEHIND_TIMES } from '@/components/media/progress';
 
 import LikeButton from './like-button';
 import {
@@ -17,7 +18,7 @@ import {
   PreviousButton,
   trackDetails,
 } from './music-controls';
-import MusicProgress, { BEHIND_TIMES } from './music-progress';
+import MusicProgress from './music-progress';
 import { BarVolume, useVolumeShown } from './music-volume';
 import { useMusic } from './use-music';
 

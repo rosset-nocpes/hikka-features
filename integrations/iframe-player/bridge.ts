@@ -118,6 +118,10 @@ export abstract class IFramePlayerBridge {
       this.togglePictureInPicture();
       return;
     }
+    if (message.action === 'exit-picture-in-picture') {
+      this.exitPictureInPicture();
+      return;
+    }
     if (message.action === 'nudge') {
       this.setNudge(message.value);
       return;
@@ -149,11 +153,15 @@ export abstract class IFramePlayerBridge {
   }
 
   private togglePictureInPicture() {
-    if (document.pictureInPictureElement === this.video) {
-      document.exitPictureInPicture?.().catch(() => {});
-      return;
+    if (!this.exitPictureInPicture()) {
+      this.video.requestPictureInPicture?.().catch(() => {});
     }
+  }
 
-    this.video.requestPictureInPicture?.().catch(() => {});
+  /** False when the video isn't in picture-in-picture. */
+  private exitPictureInPicture() {
+    if (document.pictureInPictureElement !== this.video) return false;
+    document.exitPictureInPicture?.().catch(() => {});
+    return true;
   }
 }

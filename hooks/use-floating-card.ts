@@ -29,6 +29,8 @@ const TAB_BAR = 'nav[class*="--tab-bar-height"]';
 const ACTION_BAR = '.sticky[class*="bottom-[calc(var(--tab-bar-height"]';
 /** Between cards that share a corner, and between a card and the action bar. */
 const STACK_GAP = 8;
+/** Where a press is for the control, not for dragging the card. */
+const NO_DRAG = '[data-no-drag], [data-orientation]:has(input[type="range"])';
 /** Movement before a press on a handle turns into a drag. */
 const DRAG_THRESHOLD = 4;
 /** How far ahead a release is projected, so a flick goes where it's thrown. */
@@ -295,6 +297,7 @@ export const useFloatingCard = (
     (event: ReactPointerEvent<HTMLElement>) => {
       const card = cardRef.current;
       if (!floating || !card || event.button !== 0) return;
+      if ((event.target as Element).closest(NO_DRAG)) return;
 
       // Capture keeps the moves coming while the pointer is over an iframe.
       // A control inside the handle captures them itself, or its click would

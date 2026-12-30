@@ -3,7 +3,10 @@ import { type ReactNode, useLayoutEffect, useRef } from 'react';
 
 import type { HikkaContent } from '@/hooks/use-hikka';
 
-import { MediaTooltipProvider } from '@/components/media/controls';
+import {
+  FLOATING_TONES,
+  MediaTooltipProvider,
+} from '@/components/media/controls';
 import { Card, CardContent } from '@/components/ui/card';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { useIFramePlayer } from '@/hooks/use-iframe-player';
@@ -243,6 +246,7 @@ const Player = () => {
   const layout = usePlayer(layoutOf);
   const cardRef = useRef<HTMLDivElement>(null);
   const stacked = useStackedLayout();
+  const { disableBlur } = useSettings().features.player;
 
   const startDrag = useMiniPlayerDrag(cardRef, layout);
   useLayoutTransition(cardRef, layout);
@@ -250,6 +254,9 @@ const Player = () => {
   return (
     <Card
       ref={cardRef}
+      style={layout === 'bar' ? FLOATING_TONES : undefined}
+      // The whole bar is its handle, as the music player's card is.
+      onPointerDown={layout === 'bar' ? startDrag : undefined}
       className={cn(
         // Position and size changes animate in mini-player-layout.ts; only
         // theatre mode's size and the corners use CSS transitions. Corners
@@ -258,16 +265,18 @@ const Player = () => {
         'md:border-overlay relative z-10 box-content flex size-full overflow-hidden rounded-none border-none transition-[max-width,max-height,border-radius] duration-300 motion-reduce:transition-none md:max-h-[720px] md:max-w-[1280px] md:rounded-[min(calc(var(--radius)+8px),var(--radius)*100)]',
         theatreMode && 'md:max-h-full md:max-w-full',
         fullscreen && 'max-h-full! max-w-full! rounded-none! outline-none!',
+        layout !== 'full' &&
+          'pointer-events-auto fixed top-0 left-0 z-30 cursor-default border data-dragging:cursor-grabbing data-dragging:select-none [&[data-dragging]_iframe]:pointer-events-none',
         // Concentric with the controls inside: their radius, 8px inset and
         // the border. Not `--radius-md`, which resolves at the shadow root
         // and so misses the user's theme radius set below it.
-        layout !== 'full' &&
-          'pointer-events-auto fixed top-0 left-0 z-30 cursor-default rounded-[min(calc(var(--radius)+9px),var(--radius)*100)] border shadow-2xl data-dragging:cursor-grabbing data-dragging:select-none md:rounded-[min(calc(var(--radius)+9px),var(--radius)*100)] [&[data-dragging]_iframe]:pointer-events-none',
         layout === 'mini' &&
-          'aspect-video h-auto w-[min(calc(100vw-1rem),420px)]',
-        // The glass's colour as a `bg-` class too, so it replaces the card's.
+          'aspect-video h-auto w-[min(calc(100vw-1rem),420px)] rounded-[min(calc(var(--radius)+9px),var(--radius)*100)] shadow-2xl md:rounded-[min(calc(var(--radius)+9px),var(--radius)*100)]',
+        // The music player's bar: hikka's own glass, edge and corners. The
+        // glass's colour is a `bg-` class too, so it replaces the card's.
         layout === 'bar' &&
-          'player-glass h-auto w-[min(calc(100vw-1rem),480px)] bg-(--player-glass)',
+          'surface-glass border-border text-foreground h-auto w-auto touch-none rounded-lg border-solid bg-(--surface-glass,var(--card)) shadow-lg select-none data-dragging:**:cursor-grabbing md:rounded-lg md:outline-none',
+        layout === 'bar' && disableBlur && 'bg-card! backdrop-filter-none',
         // Phones held upright: the video on top, its episode panel below.
         stacked && 'bg-background flex-col',
       )}
@@ -297,9 +306,9 @@ const Player = () => {
           allowFullScreen
         ></iframe>
       </CardContent>
-      <PlayerTooltips>
+      <PlayerTooltips bar={layout === 'bar'}>
         {layout === 'bar' ? (
-          <PlayerMiniBar onDragStart={startDrag} />
+          <PlayerMiniBar />
         ) : (
           <>
             {stacked && <PlayerMobilePanel />}
@@ -315,9 +324,16 @@ const Player = () => {
 
 /**
  * The controls' tooltips: in the player's shadow root, kept inside the video
- * and hidden along with the controls.
+ * and hidden along with the controls. The bar has no video, and its controls
+ * always show.
  */
-const PlayerTooltips = ({ children }: { children: ReactNode }) => {
+const PlayerTooltips = ({
+  bar,
+  children,
+}: {
+  bar: boolean;
+  children: ReactNode;
+}) => {
   const container = usePlayer((state) => state.container);
   const overlay = usePlayer((state) => state.overlay);
   const uiShown = useIFramePlayer((state) => state.uiShown);
@@ -326,8 +342,8 @@ const PlayerTooltips = ({ children }: { children: ReactNode }) => {
       value={{
         container,
         collisionBoundary: overlay ?? undefined,
-        sideOffset: 32,
-        disabled: !uiShown,
+        sideOffset: bar ? 8 : 32,
+        disabled: !bar && !uiShown,
       }}
     >
       {children}

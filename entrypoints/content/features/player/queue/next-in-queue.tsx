@@ -1,3 +1,5 @@
+import type { FC } from 'react';
+
 import MaterialSymbolsSkipNextRounded from '~icons/material-symbols/skip-next-rounded';
 
 import { MediaTooltip } from '@/components/media/controls';
@@ -13,7 +15,7 @@ import { upNext, useNextEpisode } from './up-next';
  * most vote for it, if the room votes): the queue's first episode, else the
  * anime's following one. Hidden when neither exists.
  */
-const NextInQueue = () => {
+const NextInQueue: FC<{ icon?: string }> = ({ icon = 'size-5' }) => {
   const next = useNextEpisode();
   const { data: anime } = useHikkaContent(
     'anime',
@@ -42,7 +44,7 @@ const NextInQueue = () => {
           void playNext();
         }}
       >
-        <MaterialSymbolsSkipNextRounded className="size-5" />
+        <MaterialSymbolsSkipNextRounded className={icon} />
       </Button>
     </MediaTooltip>
   );
