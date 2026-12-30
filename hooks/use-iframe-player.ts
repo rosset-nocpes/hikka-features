@@ -39,6 +39,11 @@ interface IFramePlayerState {
    * sound until the page is used. Playing clears it.
    */
   playBlocked: boolean;
+  /**
+   * The browser refused to carry picture-in-picture over to this episode
+   * without the user's click or key press, as when it began by itself.
+   */
+  pipBlocked: boolean;
   /** The recaps the player marks, if it does (Moon's). */
   recaps: Recap[];
 }
@@ -53,6 +58,8 @@ interface IFramePlayerActions {
   changeVolume: (volume: number) => void;
   changeSpeed: (speed: number) => void;
   checkBuffering: () => void;
+  /** Brings the picture-in-picture the browser refused back. */
+  retryPiP: () => void;
   reset: () => void;
 }
 
@@ -128,6 +135,7 @@ const initialPlayback: Omit<IFramePlayerState, 'speedOptions'> = {
   uiLocked: false,
   endedCount: 0,
   playBlocked: false,
+  pipBlocked: false,
   recaps: [],
 };
 
@@ -147,7 +155,13 @@ export const useIFramePlayer = create<IFramePlayerState & IFramePlayerActions>(
     },
 
     toggleMute: () => {
-      sendIFramePlayerCommand({ action: get().isMuted ? 'unmute' : 'mute' });
+      const { isMuted, volume, changeVolume } = get();
+      // Turned all the way down it's silent too: back from there, unmuting
+      // alone would stay silent.
+      if (volume === 0) changeVolume(0.5);
+      sendIFramePlayerCommand({
+        action: isMuted || volume === 0 ? 'unmute' : 'mute',
+      });
     },
 
     seek: (time: number) => {
@@ -197,6 +211,12 @@ export const useIFramePlayer = create<IFramePlayerState & IFramePlayerActions>(
       sendIFramePlayerCommand({ action: 'get-buffered' });
     },
 
+    retryPiP: () => {
+      if (!get().pipBlocked || !usePlayer.getState().videoPiPActive) return;
+      set({ pipBlocked: false });
+      sendIFramePlayerCommand({ action: 'enter-picture-in-picture' });
+    },
+
     reset: () => set(initialPlayback),
   }),
 );
@@ -244,6 +264,15 @@ const askAgain = (action: keyof typeof qualityRetries) => {
 
 /** How the store follows each event the episode's player reports. */
 const PLAYER_EVENTS: Record<string, (event: IFramePlayerEvent) => void> = {
+  // The last episode's picture-in-picture closed with its player: this one's
+  // takes over. Asked for this early, while the click that changed the episode
+  // still counts; the player waits until the video can.
+  attached: () => {
+    if (usePlayer.getState().videoPiPActive) {
+      sendIFramePlayerCommand({ action: 'enter-picture-in-picture' });
+    }
+  },
+  'pip-blocked': () => set({ pipBlocked: true }),
   // Each episode's player says so once, so the last one's recaps go.
   inited: () => set({ isReady: true, recaps: [] }),
   start: () => {
@@ -293,6 +322,7 @@ const PLAYER_EVENTS: Record<string, (event: IFramePlayerEvent) => void> = {
   subtitle: subtitles,
   subtitles,
   pip: ({ data }) => {
+    set({ pipBlocked: false });
     const { setVideoPiPActive } = usePlayer.getState();
     if (!data) setVideoPiPActive(false);
     else if (
@@ -314,6 +344,9 @@ const PLAYER_EVENTS: Record<string, (event: IFramePlayerEvent) => void> = {
   },
 };
 
+/** Events that count before the player is ready; the bridge's own, but one. */
+const BEFORE_READY = new Set(['inited', 'attached', 'pip', 'pip-blocked']);
+
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.data === 'hikka-features-player-check') {
     const iframeWindow = getCurrentPlayerIFrame()?.contentWindow;
@@ -333,7 +366,10 @@ window.addEventListener('message', (event: MessageEvent) => {
     return;
   }
   if (!isIFramePlayerEvent(event.data)) return;
-  if (event.data.event !== 'inited' && !useIFramePlayer.getState().isReady) {
+  if (
+    !BEFORE_READY.has(event.data.event) &&
+    !useIFramePlayer.getState().isReady
+  ) {
     return;
   }
   if (Object.hasOwn(PLAYER_EVENTS, event.data.event)) {

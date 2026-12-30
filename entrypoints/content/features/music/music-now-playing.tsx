@@ -7,6 +7,7 @@ import MaterialSymbolsQueueMusicRounded from '~icons/material-symbols/queue-musi
 
 import { FadeImage } from '@/components/fade-image';
 import { MediaButton } from '@/components/media/controls';
+import { BEHIND_TIMES } from '@/components/media/progress';
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/ui/tooltip';
 import { onHikkaLinkClick } from '@/utils/hikka-router';
@@ -23,7 +24,7 @@ import {
   ShuffleButton,
   trackDetails,
 } from './music-controls';
-import MusicProgress, { BEHIND_TIMES } from './music-progress';
+import MusicProgress from './music-progress';
 import MusicQueue from './music-queue';
 import { VolumeControl } from './music-volume';
 import SongLink from './song-link';

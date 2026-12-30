@@ -207,9 +207,9 @@ const UpNext: FC<Props> = ({ inline, corner }) => {
         {shown && (
           <section
             aria-label="Далі"
-            className="flex items-center gap-2 px-2 pt-2 text-sm"
+            className="border-border flex items-center gap-1 border-b py-2 pr-2 pl-3 text-sm"
           >
-            <div className="grid min-w-0 flex-1 leading-tight">
+            <div className="mr-1 grid min-w-0 flex-1 leading-tight">
               <span
                 aria-hidden
                 className="text-muted-foreground text-xs tabular-nums"
@@ -217,7 +217,8 @@ const UpNext: FC<Props> = ({ inline, corner }) => {
                 {heading}
               </span>
               <span className="truncate font-medium">
-                {title} · Епізод {next.episode}
+                {/* The bar under it names the anime that goes on. */}
+                {next.queued && `${title} · `}Епізод {next.episode}
               </span>
             </div>
             <PlayNow key={playsAt} playsAt={playsAt} size="icon-sm" />

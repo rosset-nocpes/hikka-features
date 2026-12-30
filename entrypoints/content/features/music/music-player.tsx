@@ -1,10 +1,12 @@
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
-
 import { MotionConfig, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { FadeImage } from '@/components/fade-image';
-import { MediaTooltipProvider } from '@/components/media/controls';
+import {
+  FLOATING_TONES,
+  MediaTooltipProvider,
+} from '@/components/media/controls';
+import { useScrollVolume } from '@/components/media/scroll-volume';
 import {
   FLOATING_DURATION_MS,
   FLOATING_EASE,
@@ -17,7 +19,7 @@ import { ModalUi } from '../../core/base-feature';
 import { type MusicTrack, performerOf } from './animethemes';
 import MusicBar from './music-bar';
 import MusicNowPlaying from './music-now-playing';
-import { useScrollVolume, VolumeStatus } from './music-volume';
+import { musicVolume, MusicVolumeStatus } from './music-volume';
 import {
   currentTrack,
   musicCorner,
@@ -73,20 +75,6 @@ useMusic.subscribe((state, previous) => {
   }
 });
 
-/** Where a press is for the control, not for dragging the card. */
-const NO_DRAG = '[data-no-drag], [data-orientation]:has(input[type="range"])';
-
-/**
- * Over the cover's colours, the glass's own greys turn muddy: text and fills
- * are the foreground, faded. Inline, to win over the glass's.
- */
-const ON_COVER = {
-  '--muted': 'color-mix(in oklab, var(--foreground) 14%, transparent)',
-  '--secondary': 'var(--muted)',
-  '--muted-foreground':
-    'color-mix(in oklab, var(--foreground) 70%, transparent)',
-} as CSSProperties;
-
 /** The floating music player: a bar, or the full player it opens into. */
 const MusicCard = () => {
   const track = useMusic(currentTrack);
@@ -109,9 +97,6 @@ const MusicCard = () => {
     corner: musicCorner,
     order: 1,
   });
-  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (!(event.target as Element).closest(NO_DRAG)) startDrag(event);
-  };
 
   // Slides in where it lands, like the video's bar.
   useEffect(() => {
@@ -124,7 +109,7 @@ const MusicCard = () => {
   }, []);
 
   const toggleRef = useViewChange(cardRef, expanded);
-  const onVolumeKey = useScrollVolume(cardRef);
+  const onVolumeKey = useScrollVolume(cardRef, musicVolume);
 
   if (!track) return null;
   const nowPlaying = { track, art, performer, release, onClose: closeMusic };
@@ -133,7 +118,7 @@ const MusicCard = () => {
     <section
       ref={cardRef}
       aria-label="Музика"
-      style={ON_COVER}
+      style={FLOATING_TONES}
       className={cn(
         // hikka's own floating bars: their glass, edge and corners. The view
         // inside keeps its size while the card grows or shrinks to it, from
@@ -142,7 +127,7 @@ const MusicCard = () => {
         // Without the blur, solid, as the player's menus turn.
         disableBlur && 'bg-card! backdrop-filter-none',
       )}
-      onPointerDown={onPointerDown}
+      onPointerDown={startDrag}
       onKeyDown={(event) => {
         onVolumeKey(event);
         if (event.key !== 'Escape' || !expanded) return;
@@ -178,7 +163,7 @@ const MusicCard = () => {
           <MusicBar {...nowPlaying} expandRef={toggleRef} />
         )}
       </motion.div>
-      <VolumeStatus />
+      <MusicVolumeStatus />
     </section>
   );
 };

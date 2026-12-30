@@ -5,6 +5,7 @@
 import { Slider as SliderPrimitive } from '@base-ui/react/slider';
 import {
   createContext,
+  type CSSProperties,
   type FC,
   type ReactElement,
   type ReactNode,
@@ -27,6 +28,18 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { formatTime } from '@/utils/time';
+
+/**
+ * On a floating player's glass, over a cover's colours or the page's, the
+ * glass's own greys turn muddy: text and fills are the foreground, faded.
+ * Inline, to win over the glass's.
+ */
+export const FLOATING_TONES = {
+  '--muted': 'color-mix(in oklab, var(--foreground) 14%, transparent)',
+  '--secondary': 'var(--muted)',
+  '--muted-foreground':
+    'color-mix(in oklab, var(--foreground) 70%, transparent)',
+} as CSSProperties;
 
 interface MediaTooltipOptions {
   /** Inside the player's shadow root, for its styles. */
