@@ -1,4 +1,4 @@
-import { type FC, useEffect } from 'react';
+import { type FC, useEffect, useRef } from 'react';
 import MaterialSymbolsCloseRounded from '~icons/material-symbols/close-rounded';
 import MaterialSymbolsMovieRounded from '~icons/material-symbols/movie-rounded';
 import MaterialSymbolsOpenInFullRounded from '~icons/material-symbols/open-in-full-rounded';
@@ -9,6 +9,10 @@ import MaterialSymbolsPlayArrowRounded from '~icons/material-symbols/play-arrow-
 import { FadeImage } from '@/components/fade-image';
 import { MediaButton, MediaTooltip } from '@/components/media/controls';
 import { BEHIND_TIMES, MediaProgress } from '@/components/media/progress';
+import {
+  useScrollVolume,
+  useVolumeShown,
+} from '@/components/media/scroll-volume';
 import SwapIcon from '@/components/swap-icon';
 import { sendIFramePlayerCommand } from '@/integrations/iframe-player/protocol';
 import { onHikkaLinkClick } from '@/utils/hikka-router';
@@ -19,6 +23,7 @@ import { Mute } from './player-overlay/buttons/toggles';
 import NextInQueue from './queue/next-in-queue';
 import UpNext, { useUpNext } from './queue/up-next';
 import { useNowPlaying } from './use-now-playing';
+import { VideoVolume, videoVolume } from './video-volume';
 
 /**
  * Back to the full player. Said to both: the video may have left
@@ -58,9 +63,16 @@ const PlayerMiniBar = () => {
   const { slug, title, subtitle, art } = useNowPlaying();
   const { blocked, retryPiP } = useRetryPiP();
   const offersNext = useUpNext((state) => state.status !== 'idle');
+  const barRef = useRef<HTMLDivElement>(null);
+  const onVolumeKey = useScrollVolume(barRef, videoVolume);
+  const volumeShown = useVolumeShown(videoVolume);
 
   return (
-    <div className="group/view @container flex w-[min(calc(100vw-1rem),420px)] flex-col">
+    <div
+      ref={barRef}
+      className="group/view @container flex w-[min(calc(100vw-1rem),420px)] flex-col"
+      onKeyDown={onVolumeKey}
+    >
       <UpNext inline />
       <div
         className={cn(
@@ -123,7 +135,15 @@ const PlayerMiniBar = () => {
           <MaterialSymbolsCloseRounded className="size-5" />
         </MediaButton>
       </div>
-      <VideoProgress className="px-2" />
+      <div className="relative">
+        <VideoProgress
+          className={cn(
+            'px-2 transition-opacity duration-150 ease-out',
+            volumeShown && 'opacity-0',
+          )}
+        />
+        <VideoVolume />
+      </div>
     </div>
   );
 };

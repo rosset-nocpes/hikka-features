@@ -7,6 +7,7 @@ import MaterialSymbolsOpenInFullRounded from '~icons/material-symbols/open-in-fu
 import { FadeImage } from '@/components/fade-image';
 import { MediaButton } from '@/components/media/controls';
 import { BEHIND_TIMES } from '@/components/media/progress';
+import { useVolumeShown } from '@/components/media/scroll-volume';
 
 import LikeButton from './like-button';
 import {
@@ -19,7 +20,7 @@ import {
   trackDetails,
 } from './music-controls';
 import MusicProgress from './music-progress';
-import { BarVolume, useVolumeShown } from './music-volume';
+import { MusicBarVolume, musicVolume } from './music-volume';
 import { useMusic } from './use-music';
 
 interface Props extends NowPlayingProps {
@@ -40,7 +41,7 @@ const MusicBar: FC<Props> = ({
   const failed = useMusic((state) => state.failed);
   const hasQueue = useMusic((state) => state.queue.length > 1);
   const setExpanded = useMusic((state) => state.setExpanded);
-  const volumeShown = useVolumeShown();
+  const volumeShown = useVolumeShown(musicVolume);
 
   return (
     <div className="group/view @container flex w-[min(calc(100vw-1rem),420px)] flex-col">
@@ -105,7 +106,7 @@ const MusicBar: FC<Props> = ({
             volumeShown && 'opacity-0',
           )}
         />
-        <BarVolume />
+        <MusicBarVolume />
       </div>
     </div>
   );

@@ -155,7 +155,13 @@ export const useIFramePlayer = create<IFramePlayerState & IFramePlayerActions>(
     },
 
     toggleMute: () => {
-      sendIFramePlayerCommand({ action: get().isMuted ? 'unmute' : 'mute' });
+      const { isMuted, volume, changeVolume } = get();
+      // Turned all the way down it's silent too: back from there, unmuting
+      // alone would stay silent.
+      if (volume === 0) changeVolume(0.5);
+      sendIFramePlayerCommand({
+        action: isMuted || volume === 0 ? 'unmute' : 'mute',
+      });
     },
 
     seek: (time: number) => {

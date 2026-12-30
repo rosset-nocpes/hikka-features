@@ -6,6 +6,7 @@ import {
   FLOATING_TONES,
   MediaTooltipProvider,
 } from '@/components/media/controls';
+import { useScrollVolume } from '@/components/media/scroll-volume';
 import {
   FLOATING_DURATION_MS,
   FLOATING_EASE,
@@ -18,7 +19,7 @@ import { ModalUi } from '../../core/base-feature';
 import { type MusicTrack, performerOf } from './animethemes';
 import MusicBar from './music-bar';
 import MusicNowPlaying from './music-now-playing';
-import { useScrollVolume, VolumeStatus } from './music-volume';
+import { musicVolume, MusicVolumeStatus } from './music-volume';
 import {
   currentTrack,
   musicCorner,
@@ -108,7 +109,7 @@ const MusicCard = () => {
   }, []);
 
   const toggleRef = useViewChange(cardRef, expanded);
-  const onVolumeKey = useScrollVolume(cardRef);
+  const onVolumeKey = useScrollVolume(cardRef, musicVolume);
 
   if (!track) return null;
   const nowPlaying = { track, art, performer, release, onClose: closeMusic };
@@ -162,7 +163,7 @@ const MusicCard = () => {
           <MusicBar {...nowPlaying} expandRef={toggleRef} />
         )}
       </motion.div>
-      <VolumeStatus />
+      <MusicVolumeStatus />
     </section>
   );
 };
