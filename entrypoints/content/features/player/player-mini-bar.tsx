@@ -3,6 +3,7 @@ import MaterialSymbolsCloseRounded from '~icons/material-symbols/close-rounded';
 import MaterialSymbolsMovieRounded from '~icons/material-symbols/movie-rounded';
 import MaterialSymbolsOpenInFullRounded from '~icons/material-symbols/open-in-full-rounded';
 import MaterialSymbolsPauseRounded from '~icons/material-symbols/pause-rounded';
+import MaterialSymbolsPictureInPictureAltRounded from '~icons/material-symbols/picture-in-picture-alt-rounded';
 import MaterialSymbolsPlayArrowRounded from '~icons/material-symbols/play-arrow-rounded';
 
 import { FadeImage } from '@/components/fade-image';
@@ -29,11 +30,33 @@ const expand = () => {
 };
 
 /**
+ * An episode that began by itself has no click to open picture-in-picture
+ * with, so the user's next one, anywhere on the page, brings it back.
+ */
+const useRetryPiP = () => {
+  const blocked = useIFramePlayer((state) => state.pipBlocked);
+  const retryPiP = useIFramePlayer((state) => state.retryPiP);
+  useEffect(() => {
+    if (!blocked) return;
+    // After the click itself, which may close the bar or open the full player.
+    const retry = () => setTimeout(retryPiP);
+    window.addEventListener('click', retry, true);
+    window.addEventListener('keydown', retry, true);
+    return () => {
+      window.removeEventListener('click', retry, true);
+      window.removeEventListener('keydown', retry, true);
+    };
+  }, [blocked, retryPiP]);
+  return { blocked, retryPiP };
+};
+
+/**
  * The player in one row while the browser's picture-in-picture shows the
  * video, laid out as the music player's bar is; its poster opens the full one.
  */
 const PlayerMiniBar = () => {
   const { slug, title, subtitle, art } = useNowPlaying();
+  const { blocked, retryPiP } = useRetryPiP();
   const offersNext = useUpNext((state) => state.status !== 'idle');
 
   return (
@@ -76,6 +99,15 @@ const PlayerMiniBar = () => {
             {subtitle}
           </span>
         </div>
+        {blocked && (
+          <MediaButton
+            label="Повернути вікно з відео"
+            className="text-primary"
+            onClick={retryPiP}
+          >
+            <MaterialSymbolsPictureInPictureAltRounded className="size-5" />
+          </MediaButton>
+        )}
         {/* On a phone the title needs the room, and there are volume keys. */}
         <span className="contents @max-[24rem]:hidden">
           <Mute />

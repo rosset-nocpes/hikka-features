@@ -13,6 +13,7 @@ const SIMPLE_COMMAND_ACTIONS = [
   'get-subtitles',
   'get-buffered',
   'toggle-picture-in-picture',
+  'enter-picture-in-picture',
   'exit-picture-in-picture',
 ] as const;
 
@@ -44,7 +45,11 @@ type IFramePlayerCommand = IFramePlayerCommandPayload & {
 export type IFramePlayerBridgeCommand = Exclude<
   IFramePlayerCommandPayload,
   {
-    action: 'toggle-picture-in-picture' | 'exit-picture-in-picture' | 'nudge';
+    action:
+      | 'toggle-picture-in-picture'
+      | 'enter-picture-in-picture'
+      | 'exit-picture-in-picture'
+      | 'nudge';
   }
 >;
 

@@ -10,6 +10,8 @@ export interface IFramePlayerBridgeClass {
 }
 
 export abstract class IFramePlayerBridge {
+  /** Asked for picture-in-picture before the video could. */
+  private entersOnceLoaded = false;
   private cleanups: (() => void)[] = [];
   private started = false;
   /** The speed chosen, and the one played at while nudged off it. */
@@ -32,6 +34,9 @@ export abstract class IFramePlayerBridge {
     this.listen(this.video, 'leavepictureinpicture', () => {
       this.postEvent('pip', false);
     });
+    this.listen(this.video, 'loadedmetadata', () => {
+      if (this.entersOnceLoaded) this.enterPictureInPicture();
+    });
     this.handleNextTrack();
     // Nudged speeds stay between the bridge and the video: the player would
     // show them, and may save them as the user's choice. At the window, in
@@ -51,6 +56,7 @@ export abstract class IFramePlayerBridge {
       { capture: true },
     );
 
+    this.postEvent('attached');
     this.onStart();
   }
 
@@ -118,6 +124,10 @@ export abstract class IFramePlayerBridge {
       this.togglePictureInPicture();
       return;
     }
+    if (message.action === 'enter-picture-in-picture') {
+      this.enterPictureInPicture();
+      return;
+    }
     if (message.action === 'exit-picture-in-picture') {
       this.exitPictureInPicture();
       return;
@@ -158,8 +168,31 @@ export abstract class IFramePlayerBridge {
     }
   }
 
+  /**
+   * Carries picture-in-picture over from the previous episode's player, once
+   * the video has loaded enough to. The browser allows it for a moment after
+   * the user's click or key press, which comes along with the command; the
+   * page hears when that wasn't so.
+   */
+  private enterPictureInPicture() {
+    this.entersOnceLoaded =
+      this.video.readyState < HTMLMediaElement.HAVE_METADATA;
+    if (
+      this.entersOnceLoaded ||
+      document.pictureInPictureElement === this.video
+    ) {
+      return;
+    }
+    this.video.requestPictureInPicture?.().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        this.postEvent('pip-blocked');
+      }
+    });
+  }
+
   /** False when the video isn't in picture-in-picture. */
   private exitPictureInPicture() {
+    this.entersOnceLoaded = false;
     if (document.pictureInPictureElement !== this.video) return false;
     document.exitPictureInPicture?.().catch(() => {});
     return true;
