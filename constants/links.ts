@@ -18,8 +18,6 @@ export const ANIDB_URL = 'https://anidb.net';
 export const ANN_URL = 'https://www.animenewsnetwork.com';
 export const WIKIPEDIA_URL = 'https://en.wikipedia.org';
 export const MANGAUPDATES_URL = 'https://www.mangaupdates.com';
-/** Favicons of sites without an icon of the extension's. */
-export const FAVICON_URL = 'https://www.google.com/s2/favicons';
 
 // Readers' sources
 export const MANGA_IN_UA_URL = 'https://manga.in.ua';

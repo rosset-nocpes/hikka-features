@@ -4,6 +4,7 @@ import { type Root } from 'react-dom/client';
 import type { HikkaContent } from '@/hooks/use-hikka';
 
 import FeatureCard from '@/components/feature-card';
+import SourceIcon from '@/components/hikka/source-icon';
 import { buttonVariants } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Hint } from '@/components/ui/tooltip';
@@ -11,7 +12,6 @@ import {
   ANIDB_URL,
   ANILIST_URL,
   ANN_URL,
-  FAVICON_URL,
   MAL_URL,
   MANGAUPDATES_URL,
   WIKIPEDIA_URL,
@@ -26,30 +26,30 @@ type SourceContentType = MediaType | InfoType;
 
 const SOURCES: Record<
   SourcesType,
-  { host: string; title: string; icon?: string }
+  {
+    host: string;
+    title: string;
+    /** Under the page's tiles, where the title doesn't fit. */
+    short?: string;
+  }
 > = {
-  mal: { host: 'myanimelist.net', title: 'MyAnimeList' },
+  mal: { host: 'myanimelist.net', title: 'MyAnimeList', short: 'MAL' },
   anilist: { host: 'anilist.co', title: 'AniList' },
   anidb: {
     host: 'anidb.net',
     title: 'AniDB',
-    icon: '/icons/platforms/anidb.png',
   },
   ann: {
     host: 'animenewsnetwork.com',
-    title: 'ANN',
-    icon: '/icons/platforms/ann.png',
+    title: 'Anime News Network',
+    short: 'ANN',
   },
   wiki: {
     host: 'en.wikipedia.org',
     title: 'Wikipedia',
-    icon: '/icons/platforms/wikipedia.png',
   },
-  mu: { host: 'mangaupdates.com', title: 'MangaUpdates' },
+  mu: { host: 'mangaupdates.com', title: 'MangaUpdates', short: 'MU' },
 };
-
-const iconOf = (source: SourcesType) =>
-  SOURCES[source].icon ?? `${FAVICON_URL}?domain=${SOURCES[source].host}&sz=64`;
 
 /** A source's path for the content type, where it isn't the type itself. */
 const SOURCE_PATHS: Partial<
@@ -255,28 +255,30 @@ const PageSources = () => {
   return (
     <AnimatePresence>
       {enabled && links.length > 0 && (
-        <FeatureCard title="Інші джерела" marginBottom="2rem">
-          {/* Rows fill up like hikka.io's profile links, each one flush. */}
-          <div className="flex flex-wrap gap-2">
-            {links.map((link) => (
-              <Hint key={link.source} label={linkTitle(link)}>
-                <a
-                  href={link.href}
-                  {...NEW_TAB}
-                  className={cn(
-                    buttonVariants({ variant: 'outline', size: 'md' }),
-                    'focus-visible:ring-ring/50 min-w-0 flex-auto gap-2 focus-visible:ring-[3px]',
-                  )}
-                >
-                  <img
-                    alt=""
-                    src={iconOf(link.source)}
-                    className="size-5 rounded-sm object-contain"
-                  />
-                  <span className="truncate">{SOURCES[link.source].title}</span>
-                </a>
-              </Hint>
-            ))}
+        <FeatureCard title="Інші джерела" marginBottom="2rem" className="p-2">
+          {/* hikka.io's "Посилання" tiles, stood in a row to stay compact. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(3.5rem,1fr))]">
+            {links.map((link) => {
+              const { title, short = title } = SOURCES[link.source];
+              return (
+                <Hint key={link.source} label={linkTitle(link)} side="bottom">
+                  <a
+                    href={link.href}
+                    {...NEW_TAB}
+                    className={cn(
+                      buttonVariants({ variant: 'ghost', size: null }),
+                      'text-muted-foreground focus-visible:ring-ring/50 min-w-0 flex-col gap-1.5 py-2 text-xs focus-visible:ring-[3px]',
+                    )}
+                  >
+                    <SourceIcon
+                      source={link.source}
+                      className="size-10 rounded-md"
+                    />
+                    <span className="max-w-full truncate">{short}</span>
+                  </a>
+                </Hint>
+              );
+            })}
           </div>
         </FeatureCard>
       )}
@@ -313,10 +315,9 @@ const ModalSources = ({
                     size: 'icon-md',
                   })}
                 >
-                  <img
-                    alt=""
-                    src={iconOf(link.source)}
-                    className="size-5 object-contain"
+                  <SourceIcon
+                    source={link.source}
+                    className="size-7 rounded-sm"
                   />
                 </a>
               </Hint>
