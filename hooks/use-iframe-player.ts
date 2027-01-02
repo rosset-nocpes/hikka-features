@@ -21,6 +21,11 @@ interface IFramePlayerState {
   currentTime: number;
   /** When the player reported `currentTime`, by `Date.now()`. */
   timeAt: number;
+  /**
+   * Where the last seek went, until the player reports it got there: its
+   * reports still give the old time for a moment.
+   */
+  seeking: { to: number; at: number } | null;
   currentSpeed: number;
   currentSubtitle: string;
   subtitles: string[];
@@ -88,6 +93,16 @@ export const onNextTrack = (listener: (() => void) | undefined) => {
   nextTrackListener = listener;
 };
 
+/** A seek the player hasn't reached by now went elsewhere, e.g. with the room. */
+const SEEK_TIMEOUT_MS = 5000;
+
+/** Where the video is, or is about to be after a seek. */
+export const playbackTime = ({
+  seeking,
+  currentTime,
+}: Pick<IFramePlayerState, 'seeking' | 'currentTime'>) =>
+  seeking?.to ?? currentTime;
+
 const UI_HIDE_MS = 4000;
 
 /** The overlay's controls: shown on activity, hidden again during playback. */
@@ -123,6 +138,7 @@ const initialPlayback: Omit<IFramePlayerState, 'speedOptions'> = {
   currentQuality: '',
   currentTime: 0,
   timeAt: 0,
+  seeking: null,
   currentSpeed: 1,
   currentSubtitle: '',
   subtitles: [],
@@ -165,6 +181,7 @@ export const useIFramePlayer = create<IFramePlayerState & IFramePlayerActions>(
     },
 
     seek: (time: number) => {
+      set({ seeking: { to: time, at: Date.now() } });
       sendIFramePlayerCommand({ action: 'seek', value: time });
       playbackIntentListener?.({ type: 'seek', position: time });
     },
@@ -294,7 +311,16 @@ const PLAYER_EVENTS: Record<string, (event: IFramePlayerEvent) => void> = {
     set((state) => ({ endedCount: state.endedCount + 1, isPlaying: false })),
   nexttrack: () => nextTrackListener?.(),
   duration: ({ data }) => set({ duration: Number(data) }),
-  time: ({ data }) => set({ currentTime: Number(data), timeAt: Date.now() }),
+  time: ({ data }) =>
+    set(({ seeking }) => {
+      const currentTime = Number(data);
+      const timeAt = Date.now();
+      const arrived =
+        !seeking ||
+        Math.abs(currentTime - seeking.to) <= 1 ||
+        timeAt - seeking.at > SEEK_TIMEOUT_MS;
+      return { currentTime, timeAt, seeking: arrived ? null : seeking };
+    }),
   mute: () => set({ isMuted: true }),
   unmute: () => set({ isMuted: false }),
   volume: ({ data, answer }) => set({ volume: Number(data ?? answer) }),

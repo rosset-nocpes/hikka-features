@@ -14,6 +14,7 @@ import {
   useVolumeShown,
 } from '@/components/media/scroll-volume';
 import SwapIcon from '@/components/swap-icon';
+import { playbackTime, useIFramePlayer } from '@/hooks/use-iframe-player';
 import { sendIFramePlayerCommand } from '@/integrations/iframe-player/protocol';
 import { onHikkaLinkClick } from '@/utils/hikka-router';
 
@@ -177,6 +178,7 @@ const VideoProgress: FC<{ className?: string }> = ({ className }) => {
     seek,
     checkBuffering,
   } = useIFramePlayer();
+  const shownTime = useIFramePlayer(playbackTime);
 
   useEffect(() => {
     checkBuffering();
@@ -185,7 +187,7 @@ const VideoProgress: FC<{ className?: string }> = ({ className }) => {
   return (
     <MediaProgress
       className={className}
-      currentTime={currentTime}
+      currentTime={shownTime}
       duration={duration}
       bufferedTime={bufferedTime}
       loading={!isReady || isBuffering}

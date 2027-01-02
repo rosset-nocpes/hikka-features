@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
 
 import { useSidebar } from '@/components/ui/sidebar';
-import { playerControls, useIFramePlayer } from '@/hooks/use-iframe-player';
+import {
+  playbackTime,
+  playerControls,
+  useIFramePlayer,
+} from '@/hooks/use-iframe-player';
 
 import { usePlayer } from '../context/player-context';
 import { closePlayer } from '../player';
@@ -12,17 +16,38 @@ import { dispatchPlayerOverlayAction } from './action-popup';
 /** Keys the page keeps while the mini player is up (see `handleKeyDown`). */
 const PAGE_KEYS = /^(?:\d| |Arrow\w+|Home|End|Escape)$/;
 
+/** Where keys type or pick something. A slider is an `input` too, but doesn't. */
+const TYPING =
+  'input:not([type=range]), textarea, select, [role=dialog], [role=menu]';
+
+/**
+ * Whether `target`, reached with Tab, has its own use for `key`: Space presses
+ * a button, and arrows move a slider, a tab or a queue row.
+ */
+const usesKey = (target: Element, key: string) =>
+  key === ' '
+    ? !!target.closest('button, a, [role=button]')
+    : /^(?:Arrow\w+|Home|End)$/.test(key) &&
+      !!target.closest('input[type=range], [role=tab], [data-handle]');
+
 /** Clicks, taps, holds and keyboard shortcuts on the video. */
 const Gestures = () => {
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const tabbedRef = useRef(false);
   const speedupRef = useRef(false);
   const pointerTypeRef = useRef<string | null>(null);
-  const pendingSeekTimeRef = useRef<number | null>(null);
   const skipTotalRef = useRef(0);
   const skipResetTimerRef = useRef<NodeJS.Timeout>(null);
   const isPlaying = useIFramePlayer((state) => state.isPlaying);
   const uiShown = useIFramePlayer((state) => state.uiShown);
-  const { toggleFullscreen, toggleTheatreMode, overlay, miniPlayer } =
-    usePlayer();
+  const adInProgress = useIFramePlayer((state) => state.adInProgress);
+  const {
+    toggleFullscreen,
+    toggleTheatreMode,
+    container,
+    overlay,
+    miniPlayer,
+  } = usePlayer();
   const { open, setOpen } = useSidebar();
 
   // The handlers read the player when called, so the listeners below aren't
@@ -37,8 +62,9 @@ const Gestures = () => {
   };
 
   const handleSkip = (seconds: number) => {
-    const { currentTime, duration, seek } = useIFramePlayer.getState();
-    const baseTime = pendingSeekTimeRef.current ?? currentTime;
+    const player = useIFramePlayer.getState();
+    const { duration, seek } = player;
+    const baseTime = playbackTime(player);
     const newTime =
       duration > 0
         ? Math.min(Math.max(0, baseTime + seconds), duration)
@@ -48,7 +74,6 @@ const Gestures = () => {
         ? skipTotalRef.current + seconds
         : seconds;
 
-    pendingSeekTimeRef.current = newTime;
     skipTotalRef.current = nextSkipTotal;
     seek(newTime);
     dispatchPlayerOverlayAction(usePlayer.getState().overlay, {
@@ -58,7 +83,6 @@ const Gestures = () => {
 
     if (skipResetTimerRef.current) clearTimeout(skipResetTimerRef.current);
     skipResetTimerRef.current = setTimeout(() => {
-      pendingSeekTimeRef.current = null;
       skipTotalRef.current = 0;
     }, 750);
   };
@@ -86,7 +110,6 @@ const Gestures = () => {
   };
 
   const handleSeekTo = (time: number) => {
-    pendingSeekTimeRef.current = null;
     skipTotalRef.current = 0;
     useIFramePlayer.getState().seek(time);
     playerControls.show();
@@ -105,15 +128,43 @@ const Gestures = () => {
     else playerControls.cancelHide();
   }, [isPlaying, uiShown]);
 
+  // A click on an ad lands in the episode's player, which then gets the keys.
+  useEffect(() => {
+    if (adInProgress) return;
+    const surface = surfaceRef.current;
+    const root = surface?.getRootNode() as ShadowRoot | undefined;
+    if (root?.activeElement?.tagName === 'IFRAME') {
+      surface?.focus({ preventScroll: true });
+    }
+  }, [adInProgress]);
+
+  useEffect(() => {
+    const handleTab = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') tabbedRef.current = true;
+    };
+    const handlePointerDown = () => {
+      tabbedRef.current = false;
+    };
+
+    window.addEventListener('keydown', handleTab, true);
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    return () => {
+      window.removeEventListener('keydown', handleTab, true);
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+    };
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // The player lives in a shadow root, so `e.target` is its host; the
       // composed path has the element that actually has focus.
       const target = e.composedPath()[0] as HTMLElement;
+      if (target.isContentEditable || target.closest?.(TYPING)) return;
+      // A clicked control keeps focus, but the keys stay the video's.
       if (
-        (e.target as HTMLElement).tagName === 'BUTTON' ||
-        target.isContentEditable ||
-        target.closest?.('input, textarea, [role=dialog], [role=menu]')
+        tabbedRef.current &&
+        container?.contains(target) &&
+        usesKey(target, e.key)
       ) {
         return;
       }
@@ -205,12 +256,28 @@ const Gestures = () => {
       }
     };
 
+    // In the player, before its sliders and tabs, which keep the arrows they
+    // handle from getting any further.
+    const handlePlayerKeyDown = (e: KeyboardEvent) => {
+      handleKeyDown(e);
+      if (e.defaultPrevented) e.stopPropagation();
+    };
+
+    container?.addEventListener('keydown', handlePlayerKeyDown, true);
     document.addEventListener('keydown', handleKeyDown);
 
     return () => {
+      container?.removeEventListener('keydown', handlePlayerKeyDown, true);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, miniPlayer, setOpen, toggleFullscreen, toggleTheatreMode]);
+  }, [
+    open,
+    container,
+    miniPlayer,
+    setOpen,
+    toggleFullscreen,
+    toggleTheatreMode,
+  ]);
 
   // Hold on the video for 2x playback.
   useEffect(() => {
@@ -295,6 +362,7 @@ const Gestures = () => {
 
   return (
     <div
+      ref={surfaceRef}
       className="flex flex-1 focus:ring-0 focus:outline-hidden"
       onClick={() => {
         if (speedupRef.current) return;
